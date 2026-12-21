@@ -116,3 +116,43 @@ end; $$;
 
 revoke all on function public.create_workspace(text), public.join_workspace(text) from public;
 grant execute on function public.create_workspace(text), public.join_workspace(text) to authenticated;
+
+-- PDF mission documents (private bucket, separated by workspace id in the first path segment)
+insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
+values ('mission-documents','mission-documents',false,26214400,array['application/pdf'])
+on conflict (id) do update set public=false,file_size_limit=26214400,allowed_mime_types=array['application/pdf'];
+
+drop policy if exists "mission_docs_select_member" on storage.objects;
+drop policy if exists "mission_docs_insert_editor" on storage.objects;
+drop policy if exists "mission_docs_update_editor" on storage.objects;
+drop policy if exists "mission_docs_delete_editor" on storage.objects;
+
+create policy "mission_docs_select_member" on storage.objects for select to authenticated
+using (
+  bucket_id='mission-documents' and
+  case when split_part(name,'/',1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    then public.is_workspace_member(split_part(name,'/',1)::uuid) else false end
+);
+create policy "mission_docs_insert_editor" on storage.objects for insert to authenticated
+with check (
+  bucket_id='mission-documents' and
+  case when split_part(name,'/',1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    then public.can_edit_workspace(split_part(name,'/',1)::uuid) else false end
+);
+create policy "mission_docs_update_editor" on storage.objects for update to authenticated
+using (
+  bucket_id='mission-documents' and
+  case when split_part(name,'/',1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    then public.can_edit_workspace(split_part(name,'/',1)::uuid) else false end
+)
+with check (
+  bucket_id='mission-documents' and
+  case when split_part(name,'/',1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    then public.can_edit_workspace(split_part(name,'/',1)::uuid) else false end
+);
+create policy "mission_docs_delete_editor" on storage.objects for delete to authenticated
+using (
+  bucket_id='mission-documents' and
+  case when split_part(name,'/',1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    then public.can_edit_workspace(split_part(name,'/',1)::uuid) else false end
+);

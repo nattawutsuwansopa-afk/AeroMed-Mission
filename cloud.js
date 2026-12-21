@@ -87,6 +87,28 @@
     try{if(session?.access_token&&navigator.onLine)await request('/auth/v1/logout',{method:'POST',body:{},headers:{'Content-Type':'application/json'}});}catch{}
     clearTimeout(pushTimer);pendingPayload=null;saveSession(null);saveWorkspace(null,null);user=null;emitAuth();emitStatus('local','ออกจากระบบแล้ว','ข้อมูล Cloud ถูกตัดการเชื่อมต่อจากอุปกรณ์นี้');
   }
+  function storageObjectPath(path){return String(path||'').split('/').filter(Boolean).map(encodeURIComponent).join('/');}
+  async function uploadDocument(file,path){
+    if(!enabled||!user||!workspace)throw Error('กรุณาเข้าสู่ระบบและเชื่อมหน่วยงานก่อนอัปโหลดเอกสาร');
+    if(!navigator.onLine)throw Error('ออฟไลน์ · เอกสารจะรอซิงค์เมื่อกลับมาออนไลน์');
+    await ensureFreshSession();
+    const response=await fetch(base+'/storage/v1/object/mission-documents/'+storageObjectPath(path),{method:'POST',headers:{'apikey':cfg.anonKey,'Authorization':'Bearer '+session.access_token,'Content-Type':file.type||'application/pdf','x-upsert':'true'},body:file});
+    const text=await response.text();let data=null;if(text){try{data=JSON.parse(text);}catch{data=text;}}
+    if(!response.ok)throw Error(data?.message||data?.error||('อัปโหลด PDF ไม่สำเร็จ ('+response.status+')'));
+    return {path:String(path),data};
+  }
+  async function getDocumentUrl(path,expiresIn=3600){
+    if(!enabled||!user||!workspace)throw Error('กรุณาเข้าสู่ระบบเพื่อเปิดเอกสาร Cloud');
+    const data=await request('/storage/v1/object/sign/mission-documents/'+storageObjectPath(path),{method:'POST',body:{expiresIn:Number(expiresIn)||3600}});
+    const signed=data?.signedURL||data?.signedUrl;if(!signed)throw Error('สร้างลิงก์เอกสารไม่สำเร็จ');
+    return /^https?:\/\//i.test(signed)?signed:base+'/storage/v1'+(signed.startsWith('/')?'':'/')+signed;
+  }
+  async function deleteDocument(path){
+    if(!enabled||!user||!workspace||!navigator.onLine)return false;
+    await ensureFreshSession();
+    const response=await fetch(base+'/storage/v1/object/mission-documents/'+storageObjectPath(path),{method:'DELETE',headers:{'apikey':cfg.anonKey,'Authorization':'Bearer '+session.access_token}});
+    return response.ok;
+  }
   async function rpc(name,body){return request('/rest/v1/rpc/'+name,{method:'POST',body});}
   function rpcRow(data){return Array.isArray(data)?data[0]:data;}
   async function createWorkspace(name){
@@ -146,7 +168,7 @@
     boot();
   }
   window.aeroCloud={
-    enabled,init,signIn,signUp,signOut,createWorkspace,joinWorkspace,pull,push,queuePush,forceSync,
+    enabled,init,signIn,signUp,signOut,createWorkspace,joinWorkspace,pull,push,queuePush,forceSync,uploadDocument,getDocumentUrl,deleteDocument,
     get user(){return user;},get workspace(){return workspace;},get role(){return role;},get version(){return version;}
   };
 })();

@@ -25,6 +25,7 @@
       <nav class="side-nav">
         <button type="button" data-tab="active"><span class="nav-icon">⌂</span><span>หน้าหลัก</span></button>
         <button type="button" onclick="editTask()"><span class="nav-icon">＋</span><span>จัดชุดภารกิจ</span></button>
+        <button type="button" id="sidePdfImportBtn"><span class="nav-icon">▤</span><span>นำเข้าคำสั่ง PDF</span></button>
         <button type="button" data-tab="people"><span class="nav-icon">◎</span><span>รายชื่อข้าราชการ</span></button>
         <button type="button" data-tab="history"><span class="nav-icon">◷</span><span>ประวัติภารกิจ</span></button>
         <button type="button" id="sideBackupBtn"><span class="nav-icon">▱</span><span>สำรอง / นำเข้าข้อมูล</span></button>
@@ -52,6 +53,7 @@
         <div class="top-actions">
           <button class="top-ghost" id="backupBtn" type="button">สำรองข้อมูล</button>
           <button class="top-ghost" id="restoreBtn" type="button">นำเข้าข้อมูล</button>
+          <button class="top-ghost" id="pdfImportBtn" type="button">อ่าน PDF</button>
           <button class="top-primary" type="button" onclick="editTask()">+ จัดชุดภารกิจ</button>
           <input id="restoreFile" type="file" accept="application/json,.json" hidden>
           <details class="account-menu" id="accountMenu">
@@ -119,6 +121,32 @@
     </section>
   </dialog>
 
+  <dialog id="pdfImportDialog" class="pdf-import-dialog">
+    <section class="dialog-card pdf-import-card">
+      <div class="dialog-head"><div><span class="eyebrow">SMART PDF IMPORT</span><h2>นำเข้าคำสั่ง / เอกสาร PDF</h2></div><button type="button" data-close-dialog="pdfImportDialog">×</button></div>
+      <p class="pdf-import-lead">แนบเอกสารแล้วระบบจะอ่านข้อมูลและกระจายเป็นช่อง บุคคล หน้าที่ ภารกิจ สถานที่ วันที่ และเวลา เพื่อให้ตรวจทานก่อนบันทึก</p>
+      <div class="pdf-upload-row">
+        <label class="pdf-drop"><span class="pdf-drop-icon">PDF</span><span><b>เลือกเอกสาร PDF</b><small id="pdfFileName">รองรับเอกสารตัวอักษรและเอกสารสแกน</small></span><input id="pdfImportFile" type="file" accept="application/pdf,.pdf"></label>
+        <label class="pdf-mode">วิธีอ่าน<select id="pdfScanMode"><option value="auto">อัตโนมัติ</option><option value="text">อ่านข้อความใน PDF</option><option value="ocr">OCR เอกสารสแกน</option></select></label>
+        <button type="button" class="primary" id="scanPdfBtn">สแกนและแยกข้อมูล</button>
+      </div>
+      <div id="pdfProgress" class="pdf-progress" hidden><div><span id="pdfProgressBar"></span></div><p id="pdfProgressText">กำลังเตรียมเอกสาร...</p></div>
+      <div id="pdfImportResult" hidden>
+        <div class="pdf-summary-fields">
+          <label>ชื่อภารกิจเริ่มต้น<input id="pdfDefaultTitle"></label>
+          <label>สถานที่เริ่มต้น<input id="pdfDefaultLocation"></label>
+          <label>วันที่เริ่ม<input id="pdfDefaultStart" type="date"></label>
+          <label>วันที่สิ้นสุด<input id="pdfDefaultEnd" type="date"></label>
+        </div>
+        <div class="pdf-result-head"><div><h3>ข้อมูลที่ระบบแยกได้</h3><p id="pdfScanSummary"></p></div><button type="button" id="addPdfRowBtn">+ เพิ่มแถว</button></div>
+        <div class="pdf-table-wrap"><table class="pdf-grid"><thead><tr><th>ใช้</th><th>บุคคล</th><th>บทบาท</th><th>ทำอะไร / หน้าที่</th><th>ภารกิจ</th><th>สถานที่</th><th>เริ่ม</th><th>สิ้นสุด</th><th>เวลา</th><th></th></tr></thead><tbody id="pdfRows"></tbody></table></div>
+        <details class="pdf-raw"><summary>ดูข้อความที่อ่านจากเอกสาร</summary><textarea id="pdfRawText" readonly></textarea></details>
+        <p id="pdfImportMessage" class="auth-message" role="status"></p>
+        <div class="dialog-actions pdf-actions"><button type="button" data-close-dialog="pdfImportDialog">ยกเลิก</button><button type="button" class="primary" id="savePdfImportBtn">สร้างภารกิจจากข้อมูลที่ตรวจแล้ว</button></div>
+      </div>
+    </section>
+  </dialog>
+
   <div id="authGate" class="auth-gate" hidden>
     <section class="auth-card">
       <div class="auth-visual">
@@ -178,6 +206,8 @@
   <script src="cloud-config.js"></script>
   <script src="core.js"></script>
   <script src="cloud.js"></script>
+  <script src="document-store.js"></script>
+  <script src="document-import.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

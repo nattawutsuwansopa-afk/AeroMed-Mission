@@ -131,8 +131,8 @@ function render(){
 }
 function missionCard(m,history){
   const status=history?{key:'history',label:'เสร็จแล้ว'}:assignmentStatus(m);
-  const peopleCount=assignmentPeople(m).length;
-  return '<article class="mission-card"><div class="card-title-row"><h3><label><input type="checkbox" data-pick="'+h(m.id)+'"> <span>'+h(m.title||'ไม่ระบุชื่อภารกิจ')+'</span></label></h3><span class="status-badge status-'+h(status.key)+'">'+h(status.label)+'</span></div><p class="location">'+h(m.location||'ไม่ระบุสถานที่')+'</p><div class="date-strip">'+h(formatThaiDate(m.startDate,true))+' – '+h(formatThaiDate(m.endDate,true))+h(missionDurationSuffix(m.startDate,m.endDate))+'</div><p class="leader">หัวหน้าชุด: '+h(personnelName(m.leaderId))+'</p>'+renderAssignmentStaff(m)+(m.note?'<p class="card-note">'+h(m.note)+'</p>':'')+'<div class="card-meta"><span>กำลังพล '+peopleCount+' คน · '+formatMoney(m.amount)+' บาท</span><span>'+h(missionCategoryLabels[missionCategoryOf(m)])+'</span></div><div class="card-meta"><span>ผู้บันทึก: '+h(m.createdByName||'-')+(m.updatedByName?' · แก้ไขโดย '+h(m.updatedByName):'')+'</span></div><div class="card-actions"><button type="button" data-edit="'+h(m.id)+'">แก้ไข</button></div></article>';
+  const peopleCount=assignmentPeople(m).length,doc=m.sourceDocument;
+  return '<article class="mission-card"><div class="card-title-row"><h3><label><input type="checkbox" data-pick="'+h(m.id)+'"> <span>'+h(m.title||'ไม่ระบุชื่อภารกิจ')+'</span></label></h3><span class="status-badge status-'+h(status.key)+'">'+h(status.label)+'</span></div><p class="location">'+h(m.location||'ไม่ระบุสถานที่')+'</p><div class="date-strip">'+h(formatThaiDate(m.startDate,true))+' – '+h(formatThaiDate(m.endDate,true))+h(missionDurationSuffix(m.startDate,m.endDate))+'</div><p class="leader">หัวหน้าชุด: '+h(personnelName(m.leaderId))+(m.participantDetails?.[m.leaderId]?.duty?'<span class="participant-duty">'+h(m.participantDetails[m.leaderId].duty)+'</span>':'')+'</p>'+renderAssignmentStaff(m)+(m.note?'<p class="card-note">'+h(m.note)+'</p>':'')+'<div class="card-meta"><span>กำลังพล '+peopleCount+' คน · '+formatMoney(m.amount)+' บาท</span><span>'+h(missionCategoryLabels[missionCategoryOf(m)])+'</span></div>'+(doc?'<div class="card-meta"><span class="document-chip">PDF · '+h(doc.fileName||'เอกสารคำสั่ง')+(doc.pendingUpload?' · รอซิงค์':'')+'</span></div>':'')+'<div class="card-meta"><span>ผู้บันทึก: '+h(m.createdByName||'-')+(m.updatedByName?' · แก้ไขโดย '+h(m.updatedByName):'')+'</span></div><div class="card-actions"><button type="button" data-edit="'+h(m.id)+'">แก้ไข</button>'+(doc?'<button type="button" data-doc="'+h(m.id)+'">เปิด PDF</button>':'')+'</div></article>';
 }
 function sync(){
   document.querySelectorAll('[data-pick]').forEach(b=>b.checked=picked.has(b.dataset.pick));
@@ -142,7 +142,7 @@ function switchTab(t){tab=t;search.value='';picked.clear();render();}
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 search.oninput=()=>{picked.clear();render();};
 $('#list').onchange=e=>{const id=e.target.dataset.pick;if(id){if(e.target.checked)picked.add(id);else picked.delete(id);sync();}};
-$('#list').onclick=e=>{const target=e.target.closest('[data-person],[data-edit]');if(!target)return;const d=target.dataset;if(d.person)editPerson(d.person);if(d.edit)editTask(d.edit);};
+$('#list').onclick=e=>{const target=e.target.closest('[data-person],[data-edit],[data-doc]');if(!target)return;const d=target.dataset;if(d.person)editPerson(d.person);if(d.edit)editTask(d.edit);if(d.doc)openMissionDocument(d.doc);};
 
 function field(label,key,value='',type='text',attrs='required'){
   return '<label>'+h(label)+'<input name="'+h(key)+'" type="'+h(type)+'" value="'+h(value)+'" '+attrs+'></label>';
@@ -151,7 +151,7 @@ function options(items,selected){return items.map(([id,name])=>'<option value="'
 function openForm(title,body,submit){
   form.innerHTML='<h2>'+h(title)+'</h2>'+body+'<p id="error" role="alert"></p><div class="buttons"><button type="button" id="close">ยกเลิก</button><button class="primary" type="submit">บันทึก</button></div>';
   $('#close').onclick=()=>modal.close();
-  form.onsubmit=e=>{e.preventDefault();for(const el of form.querySelectorAll('input[required],select[required],textarea[required]'))if(!String(el.value).trim()){el.focus();return fail('กรุณากรอกข้อมูลให้ครบ');}submit(Object.fromEntries(new FormData(form)),new FormData(form));};
+  form.onsubmit=async e=>{e.preventDefault();for(const el of form.querySelectorAll('input[required],select[required],textarea[required]'))if(!String(el.value).trim()){el.focus();return fail('กรุณากรอกข้อมูลให้ครบ');}try{const data=new FormData(form);await submit(Object.fromEntries(data),data);}catch(error){fail(error?.message||'บันทึกข้อมูลไม่สำเร็จ');}};
   modal.showModal();
 }
 function fail(msg){const box=$('#error');if(box)box.textContent=msg;}
@@ -172,6 +172,49 @@ function editPerson(id){
   $('#addPeriod').onclick=()=>{periods.insertAdjacentHTML('beforeend',periodRow());periods.lastElementChild?.querySelector('[data-period-start]')?.focus();};
   periods.onclick=e=>{const button=e.target.closest('[data-remove-period]');if(button)button.closest('.period-row')?.remove();};
 }
+function documentAttachmentMarkup(doc){
+  return '<section class="form-section attachment-section"><h3>เอกสารคำสั่ง / เอกสารประกอบ PDF</h3><p>แนบ PDF ไว้กับภารกิจเพื่อเปิดดูย้อนหลังและซิงค์ไปยังอุปกรณ์อื่น</p>'+
+    (doc?'<div class="attachment-existing"><span class="document-chip">PDF · '+h(doc.fileName||'เอกสารแนบ')+(doc.pendingUpload?' · รอซิงค์':'')+'</span><button type="button" id="openExistingPdf">เปิดเอกสารเดิม</button></div>':'')+
+    '<label>เลือกไฟล์ PDF<input name="missionPdf" type="file" accept="application/pdf,.pdf"></label></section>';
+}
+async function fileSha256(file){
+  if(!file?.arrayBuffer||!crypto?.subtle)return'';const bytes=await file.arrayBuffer(),hash=await crypto.subtle.digest('SHA-256',bytes);return [...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+function safePdfName(name){return String(name||'document.pdf').replace(/[^a-zA-Z0-9ก-๙._-]+/g,'-').replace(/-+/g,'-').slice(-110)||'document.pdf';}
+async function prepareDocumentAttachment(file,existing=null){
+  if(!file||!file.size)return existing||null;
+  if(file.type!=='application/pdf'&&!/\.pdf$/i.test(file.name||''))throw Error('รองรับเฉพาะไฟล์ PDF');
+  if(file.size>25*1024*1024)throw Error('ไฟล์ PDF ต้องมีขนาดไม่เกิน 25 MB');
+  const id=existing?.id||uid(),hash=await fileSha256(file),name=file.name||'document.pdf';let localSaved=false;
+  if(window.aeroDocuments){try{await window.aeroDocuments.put(id,file,{hash});localSaved=true;}catch(error){if(!(cloud?.enabled&&cloud.user&&cloud.workspace&&navigator.onLine))throw error;}}
+  else if(!(cloud?.enabled&&cloud.user&&cloud.workspace&&navigator.onLine))throw Error('อุปกรณ์นี้ไม่รองรับการจัดเก็บ PDF แบบ Local');
+  let storagePath=cloud?.workspace?.id?(cloud.workspace.id+'/'+id+'/'+safePdfName(name)):(existing?.storagePath||''),pendingUpload=!!storagePath;
+  if(storagePath&&cloud?.enabled&&cloud.user&&navigator.onLine){try{await cloud.uploadDocument(file,storagePath);pendingUpload=false;}catch{pendingUpload=true;}}
+  return {id,fileName:name,mimeType:file.type||'application/pdf',size:file.size,hash,storagePath,pendingUpload,localSaved,updatedAt:new Date().toISOString()};
+}
+async function openMissionDocument(missionId){
+  const mission=(state.assignments||[]).find(x=>x.id===missionId),doc=mission?.sourceDocument;if(!doc)return;
+  const popup=typeof window.open==='function'?window.open('about:blank','_blank'):null;
+  try{
+    const local=await window.aeroDocuments?.get(doc.id).catch(()=>null);
+    if(local?.blob){const url=URL.createObjectURL(local.blob);if(popup)popup.location.href=url;else window.open?.(url,'_blank');setTimeout(()=>URL.revokeObjectURL(url),60000);return;}
+    if(doc.storagePath&&cloud?.enabled&&cloud.user&&navigator.onLine){const url=await cloud.getDocumentUrl(doc.storagePath);if(popup)popup.location.href=url;else window.open?.(url,'_blank');return;}
+    if(popup)popup.close();showToast(doc.pendingUpload?'เอกสารยังรอซิงค์จากอุปกรณ์ที่แนบไฟล์':'ไม่พบไฟล์ PDF ในอุปกรณ์นี้');
+  }catch(error){if(popup)popup.close();showToast(error.message||'เปิดเอกสารไม่ได้');}
+}
+async function syncPendingDocuments(){
+  if(!(cloud?.enabled&&cloud.user&&cloud.workspace&&navigator.onLine&&window.aeroDocuments))return false;
+  const docs=new Map();for(const item of state.assignments||[]){const doc=item.sourceDocument;if(doc?.id&&(!doc.storagePath||doc.pendingUpload))docs.set(doc.id,doc);}
+  if(!docs.size)return false;
+  const updated=new Map();
+  for(const [id,doc] of docs){
+    const local=await window.aeroDocuments.get(id).catch(()=>null);if(!local?.blob)continue;
+    const path=doc.storagePath||cloud.workspace.id+'/'+id+'/'+safePdfName(doc.fileName||local.name);try{await cloud.uploadDocument(local.blob,path);updated.set(id,{...doc,storagePath:path,pendingUpload:false,updatedAt:new Date().toISOString()});}catch{}
+  }
+  if(!updated.size)return false;
+  const next={...state,assignments:state.assignments.map(item=>item.sourceDocument?.id&&updated.has(item.sourceDocument.id)?{...item,sourceDocument:updated.get(item.sourceDocument.id),updatedAt:new Date().toISOString()}:item)};
+  commit(next);render();return true;
+}
 function editTask(id){
   if(cloud?.enabled&&cloud.user&&cloud.workspace&&cloud.role==='viewer')return showToast('บัญชีนี้มีสิทธิ์ดูข้อมูลเท่านั้น');
   const people=orderedPersonnel();
@@ -185,22 +228,79 @@ function editTask(id){
     '<label>ประเภทภารกิจ<select name="missionCategory"><option value="unit"'+(missionCategoryOf(m)==='unit'?' selected':'')+'>ภารกิจของหน่วย</option><option value="other"'+(missionCategoryOf(m)==='other'?' selected':'')+'>อื่น ๆ</option></select></label>'+
     '<label>หัวหน้าชุด<select name="leaderId" required><option value="">เลือกหัวหน้าชุด</option>'+options(people.map(p=>[p.id,p.name]),m.leaderId)+'</select></label>'+
     '<fieldset><legend>เจ้าหน้าที่</legend>'+staffMarkup+'</fieldset>'+field('จำนวนเงิน (บาท)','amount',m.amount,'number','min="0" max="999999999.99" step="0.01" required')+
-    '<label>หมายเหตุ<textarea name="note">'+h(m.note)+'</textarea></label>',
-    (v,data)=>{
+    '<label>หมายเหตุ<textarea name="note">'+h(m.note)+'</textarea></label>'+documentAttachmentMarkup(m.sourceDocument),
+    async (v,data)=>{
       if(v.startDate>v.endDate)return fail('วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่ม');
-      const actor=v.actor.trim();delete v.actor;
+      const actor=v.actor.trim();delete v.actor;delete v.missionPdf;
+      const file=data.get('missionPdf');let sourceDocument=m.sourceDocument||null;if(file?.size)sourceDocument=await prepareDocumentAttachment(file,m.sourceDocument);
       const now=new Date().toISOString();
-      const task={...m,...v,title:v.title.trim(),location:v.location.trim(),note:v.note.trim(),id:id||uid(),amount:Number(v.amount),staffIds:data.getAll('staffIds').filter(x=>x!==v.leaderId),createdByName:m.createdByName||actor,createdAt:m.createdAt||now,updatedAt:now};
+      const task={...m,...v,title:v.title.trim(),location:v.location.trim(),note:v.note.trim(),id:id||uid(),amount:Number(v.amount),staffIds:data.getAll('staffIds').filter(x=>x!==v.leaderId),sourceDocument,createdByName:m.createdByName||actor,createdAt:m.createdAt||now,updatedAt:now};
       if(id)task.updatedByName=actor;
       for(const person of assignmentPeople(task)){
         const conflict=assignmentConflict(person,v.startDate,v.endDate,id);
         if(conflict)return fail(personnelName(person)+' มีวันทับซ้อนกับ '+conflict.title);
       }
-      tab=assignmentIsVisible(task)?'active':'history';save('assignments',task);
+      tab=assignmentIsVisible(task)?'active':'history';if(save('assignments',task)&&sourceDocument?.pendingUpload)setTimeout(()=>syncPendingDocuments(),50);
     });
   const leader=form.elements.leaderId;
   leader.onchange=()=>form.querySelectorAll('[name=staffIds]').forEach(box=>{box.disabled=box.value===leader.value;if(box.disabled)box.checked=false;});
-  leader.onchange();
+  leader.onchange();if($('#openExistingPdf'))$('#openExistingPdf').onclick=()=>openMissionDocument(m.id);
+}
+
+let pdfImportState={file:null,extraction:null,parsed:null};
+function pdfImportMessage(text,success=false){const el=$('#pdfImportMessage');if(el){el.textContent=text||'';el.classList.toggle('success',success);}}
+function openPdfImporter(){
+  if(cloud?.enabled&&cloud.user&&cloud.workspace&&cloud.role==='viewer')return showToast('บัญชีนี้มีสิทธิ์ดูข้อมูลเท่านั้น');
+  pdfImportState={file:null,extraction:null,parsed:null};if($('#pdfImportFile'))$('#pdfImportFile').value='';if($('#pdfFileName'))$('#pdfFileName').textContent='รองรับเอกสารตัวอักษรและเอกสารสแกน';if($('#pdfImportResult'))$('#pdfImportResult').hidden=true;if($('#pdfProgress'))$('#pdfProgress').hidden=true;pdfImportMessage('');$('#pdfImportDialog')?.showModal();
+}
+function pdfPersonOptions(row){
+  const people=orderedAllPersonnel().filter(p=>p.active!==false),selected=row.personId||'',newSelected=!selected&&row.name;
+  return '<option value="">เลือกจากรายชื่อ</option>'+people.map(p=>'<option value="'+h(p.id)+'"'+(p.id===selected?' selected':'')+'>'+h(p.name)+'</option>').join('')+(row.name?'<option value="__new__"'+(newSelected?' selected':'')+'>สร้างรายชื่อใหม่จากเอกสาร</option>':'');
+}
+function pdfRowMarkup(row={}){
+  const selected=row.personId||(!row.name?'':'__new__');
+  return '<tr data-import-row><td><input type="checkbox" data-field="include" checked aria-label="ใช้แถวนี้"></td><td class="row-person"><select data-field="personId">'+pdfPersonOptions(row)+'</select><input data-field="newName" value="'+h(row.name||'')+'" placeholder="ชื่อที่อ่านจากเอกสาร"'+(selected==='__new__'?'':' hidden')+'><span class="pdf-new-name">'+(row.personId?'จับคู่กับรายชื่อเดิมแล้ว':row.name?'จะสร้างรายชื่อใหม่เมื่อบันทึก':'เลือกบุคคลจากระบบ')+'</span></td><td><select data-field="role"><option value="staff"'+(row.role!=='leader'?' selected':'')+'>เจ้าหน้าที่</option><option value="leader"'+(row.role==='leader'?' selected':'')+'>หัวหน้าชุด</option></select></td><td class="row-duty"><input data-field="duty" value="'+h(row.duty||'')+'" placeholder="หน้าที่ / รายละเอียด"></td><td class="row-title"><input data-field="title" value="'+h(row.title||'')+'"></td><td class="row-place"><input data-field="location" value="'+h(row.location||'')+'"></td><td class="row-date"><input data-field="startDate" type="date" value="'+h(row.startDate||'')+'"></td><td class="row-date"><input data-field="endDate" type="date" value="'+h(row.endDate||'')+'"></td><td class="row-time"><div class="time-pair"><input data-field="startTime" type="time" value="'+h(row.startTime||'')+'"><input data-field="endTime" type="time" value="'+h(row.endTime||'')+'"></div></td><td><button type="button" class="remove-pdf-row" data-remove-pdf-row>ลบ</button></td></tr>';
+}
+function renderPdfPreview(parsed,extraction){
+  $('#pdfDefaultTitle').value=parsed.defaults.title||'';$('#pdfDefaultLocation').value=parsed.defaults.location||'';$('#pdfDefaultStart').value=parsed.defaults.startDate||'';$('#pdfDefaultEnd').value=parsed.defaults.endDate||'';
+  $('#pdfRows').innerHTML=parsed.rows.map(pdfRowMarkup).join('');$('#pdfRawText').value=extraction.text||'';$('#pdfScanSummary').textContent='อ่าน '+extraction.pageCount+' หน้า · '+(extraction.method==='ocr'?'ใช้ OCR สำหรับเอกสารสแกน':'อ่านข้อความใน PDF')+(extraction.limitedOcr?' · OCR จำกัด 12 หน้าแรก':'');$('#pdfImportResult').hidden=false;
+}
+function setPdfProgress(info={}){
+  const box=$('#pdfProgress'),bar=$('#pdfProgressBar'),text=$('#pdfProgressText');if(!box)return;box.hidden=false;
+  let progress=Math.max(0,Math.min(1,Number(info.progress)||0)),label='กำลังเตรียมเอกสาร...';
+  if(info.stage==='text')label='กำลังอ่านข้อความ หน้า '+info.page+' / '+info.total;
+  if(info.stage==='ocr-start')label='เอกสารเป็นภาพ กำลังเริ่ม OCR หน้า '+info.page;
+  if(info.stage==='ocr')label='กำลัง OCR หน้า '+info.page+' · '+Math.round(progress*100)+'%';
+  if(info.stage==='done')label='อ่านเอกสารเสร็จแล้ว';if(bar)bar.style.width=Math.round(progress*100)+'%';if(text)text.textContent=label;
+}
+function defaultPdfRow(){return {name:'',personId:'',role:'staff',duty:'',title:$('#pdfDefaultTitle')?.value||'',location:$('#pdfDefaultLocation')?.value||'',startDate:$('#pdfDefaultStart')?.value||'',endDate:$('#pdfDefaultEnd')?.value||'',startTime:'',endTime:''};}
+function readPdfRows(){return [...document.querySelectorAll('#pdfRows [data-import-row]')].filter(row=>row.querySelector('[data-field="include"]')?.checked).map(row=>{const get=n=>row.querySelector('[data-field="'+n+'"]')?.value?.trim?.()||'';return {personId:get('personId'),name:get('newName'),role:get('role')||'staff',duty:get('duty'),title:get('title')||$('#pdfDefaultTitle')?.value.trim()||'',location:get('location')||$('#pdfDefaultLocation')?.value.trim()||'',startDate:get('startDate')||$('#pdfDefaultStart')?.value||'',endDate:get('endDate')||$('#pdfDefaultEnd')?.value||'',startTime:get('startTime'),endTime:get('endTime')};});}
+function importedConflict(tasks){
+  for(const task of tasks){for(const personId of assignmentPeople(task)){const conflict=assignmentConflict(personId,task.startDate,task.endDate);if(conflict)return personnelName(personId)+' มีวันทับซ้อนกับ '+conflict.title;}}
+  for(let i=0;i<tasks.length;i++)for(let j=i+1;j<tasks.length;j++)if(tasks[i].startDate<=tasks[j].endDate&&tasks[i].endDate>=tasks[j].startDate){const a=new Set(assignmentPeople(tasks[i]));for(const id of assignmentPeople(tasks[j]))if(a.has(id))return personnelName(id)+' ถูกจัดซ้ำในหลายภารกิจจากเอกสารเดียวกัน';}
+  return'';
+}
+async function savePdfImport(){
+  if(!pdfImportState.file)return pdfImportMessage('กรุณาเลือกและสแกน PDF ก่อน');
+  const rows=readPdfRows();if(!rows.length)return pdfImportMessage('ไม่มีแถวข้อมูลที่เลือกบันทึก');
+  if(rows.some(r=>!r.startDate||!r.endDate))return pdfImportMessage('กรุณาตรวจวันที่เริ่มและวันที่สิ้นสุดให้ครบ');
+  if(rows.some(r=>r.startDate>r.endDate))return pdfImportMessage('พบวันที่สิ้นสุดก่อนวันที่เริ่ม กรุณาตรวจข้อมูล');
+  pdfImportMessage('กำลังจัดเก็บเอกสารและสร้างภารกิจ...');
+  const hash=await fileSha256(pdfImportState.file);if(hash&&(state.assignments||[]).some(x=>x.sourceDocument?.hash===hash))return pdfImportMessage('เอกสาร PDF นี้เคยถูกนำเข้าแล้ว');
+  const sourceDocument=await prepareDocumentAttachment(pdfImportState.file),personnel=[...state.personnel],byNorm=new Map(personnel.map(p=>[window.aeroPdfImporter.normalizeName(p.name),p]));
+  for(const row of rows){
+    if(row.personId&&row.personId!=='__new__')continue;const name=row.name.trim();if(!name)return pdfImportMessage('มีแถวที่ยังไม่ได้ระบุบุคคล');const norm=window.aeroPdfImporter.normalizeName(name);let person=byNorm.get(norm);if(!person){person={id:uid(),name,position:'นำเข้าจากเอกสาร',department:'ไม่ระบุแผนก',order:personnel.length+1,unavailablePeriods:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};personnel.push(person);byNorm.set(norm,person);}row.personId=person.id;
+  }
+  const groups=new Map();for(const row of rows){const key=[row.title,row.location,row.startDate,row.endDate,row.startTime,row.endTime].join('|');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);}
+  const actor=cloud?.user?.user_metadata?.full_name||cloud?.user?.email||'นำเข้าจาก PDF',now=new Date().toISOString(),tasks=[];
+  for(const group of groups.values()){
+    const first=group[0],leaderRow=group.find(r=>r.role==='leader')||group[0],ids=[...new Set(group.map(r=>r.personId))],leaderId=leaderRow.personId,details={};
+    for(const r of group)details[r.personId]={role:r.role,duty:r.duty,startTime:r.startTime,endTime:r.endTime};
+    tasks.push({id:uid(),title:first.title||'ภารกิจจากเอกสาร PDF',location:first.location||'',startDate:first.startDate,endDate:first.endDate,leaderId,staffIds:ids.filter(x=>x!==leaderId),participantDetails:details,missionCategory:'unit',amount:0,note:'นำเข้าจากเอกสาร '+sourceDocument.fileName+(first.startTime||first.endTime?' · เวลา '+[first.startTime,first.endTime].filter(Boolean).join(' - '):''),sourceDocument,createdByName:actor,createdAt:now,updatedAt:now});
+  }
+  const conflict=importedConflict(tasks);if(conflict)return pdfImportMessage(conflict);
+  if(!commit({...state,personnel,assignments:[...state.assignments,...tasks]}))return pdfImportMessage('บันทึกข้อมูลไม่ได้');
+  tab='active';picked.clear();search.value='';render();$('#pdfImportDialog')?.close();showToast('นำเข้าสำเร็จ '+tasks.length+' ภารกิจ · '+rows.length+' รายการบุคคล');if(sourceDocument.pendingUpload)setTimeout(()=>syncPendingDocuments(),50);
 }
 
 function downloadBackup(){
@@ -229,6 +329,23 @@ if($('#sideBackupBtn'))$('#sideBackupBtn').onclick=()=>dataDialog?.showModal();
 if($('#dialogBackupBtn'))$('#dialogBackupBtn').onclick=downloadBackup;
 if($('#dialogRestoreBtn'))$('#dialogRestoreBtn').onclick=()=>{dataDialog?.close();restoreFile?.click();};
 document.querySelectorAll('[data-close-dialog]').forEach(button=>button.onclick=()=>document.getElementById(button.dataset.closeDialog)?.close());
+
+const pdfDialog=$('#pdfImportDialog'),pdfFile=$('#pdfImportFile');
+if($('#pdfImportBtn'))$('#pdfImportBtn').onclick=openPdfImporter;
+if($('#sidePdfImportBtn'))$('#sidePdfImportBtn').onclick=()=>{document.body.classList.remove('menu-open');openPdfImporter();};
+if(pdfFile)pdfFile.onchange=()=>{const file=pdfFile.files?.[0];pdfImportState.file=file||null;if($('#pdfFileName'))$('#pdfFileName').textContent=file?(file.name+' · '+(file.size/1024/1024).toFixed(2)+' MB'):'รองรับเอกสารตัวอักษรและเอกสารสแกน';if($('#pdfImportResult'))$('#pdfImportResult').hidden=true;pdfImportMessage('');};
+if($('#scanPdfBtn'))$('#scanPdfBtn').onclick=async()=>{
+  const file=pdfFile?.files?.[0];if(!file)return pdfImportMessage('กรุณาเลือกไฟล์ PDF ก่อน');if(file.size>25*1024*1024)return pdfImportMessage('ไฟล์ PDF ต้องมีขนาดไม่เกิน 25 MB');
+  const button=$('#scanPdfBtn');button.disabled=true;pdfImportMessage('');$('#pdfImportResult').hidden=true;
+  try{const extraction=await window.aeroPdfImporter.extractPdf(file,{mode:$('#pdfScanMode')?.value||'auto',onProgress:setPdfProgress});const parsed=window.aeroPdfImporter.parseMissionDocument(extraction.text,state.personnel);pdfImportState={file,extraction,parsed};renderPdfPreview(parsed,extraction);pdfImportMessage(parsed.rows.length+' แถวพร้อมตรวจทาน',true);}catch(error){pdfImportMessage(error.message||'อ่าน PDF ไม่สำเร็จ');}finally{button.disabled=false;}
+};
+if($('#addPdfRowBtn'))$('#addPdfRowBtn').onclick=()=>{$('#pdfRows').insertAdjacentHTML('beforeend',pdfRowMarkup(defaultPdfRow()));};
+if($('#pdfRows')){
+  $('#pdfRows').onclick=e=>{const btn=e.target.closest('[data-remove-pdf-row]');if(btn)btn.closest('[data-import-row]')?.remove();};
+  $('#pdfRows').onchange=e=>{if(e.target.matches('[data-field="personId"]')){const row=e.target.closest('[data-import-row]'),input=row?.querySelector('[data-field="newName"]'),hint=row?.querySelector('.pdf-new-name'),isNew=e.target.value==='__new__';if(input)input.hidden=!isNew;if(hint)hint.textContent=isNew?'จะสร้างรายชื่อใหม่เมื่อบันทึก':e.target.value?'ใช้รายชื่อเดิมในระบบ':'เลือกบุคคลจากระบบ';}};
+}
+if($('#savePdfImportBtn'))$('#savePdfImportBtn').onclick=()=>savePdfImport().catch(error=>pdfImportMessage(error.message||'นำเข้าข้อมูลไม่สำเร็จ'));
+for(const [source,target] of [['#pdfDefaultTitle','title'],['#pdfDefaultLocation','location'],['#pdfDefaultStart','startDate'],['#pdfDefaultEnd','endDate']]){const input=$(source);if(input)input.onchange=()=>document.querySelectorAll('#pdfRows [data-field="'+target+'"]').forEach(el=>{if(!el.value)el.value=input.value;});}
 
 function setSyncStatus(info={}){
   const panel=$('#syncPanel');if(panel)panel.dataset.state=info.state||'local';
@@ -280,6 +397,7 @@ let installPrompt=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;if($('#installBtn'))$('#installBtn').hidden=false;});
 if($('#installBtn'))$('#installBtn').onclick=async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;$('#installBtn').hidden=true;};
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+window.addEventListener('online',()=>setTimeout(()=>syncPendingDocuments().catch(()=>{}),1200));
 
 $('#unit').textContent=config.unit;
 render();updateAccount();
@@ -289,7 +407,7 @@ if(cloud)cloud.init({
   onStatus:setSyncStatus,
   onAuth:()=>{updateAccount();if(cloud.enabled&&!cloud.user)openAuth();else if(cloud.user)closeAuth();},
   onNeedsWorkspace:()=>{if(cloud.user)showWorkspaceSetup();},
-  onWorkspace:({workspace})=>{if(workspace){switchStorage(workspace.id);state.settings.unitName=workspace.name;commit(state,{syncCloud:false,skipConflict:true});$('#unit').textContent=workspace.name;updateAccount();}else{$('#unit').textContent=config.unit;updateAccount();}},
+  onWorkspace:({workspace})=>{if(workspace){switchStorage(workspace.id);state.settings.unitName=workspace.name;commit(state,{syncCloud:false,skipConflict:true});$('#unit').textContent=workspace.name;updateAccount();setTimeout(()=>syncPendingDocuments().catch(()=>{}),250);}else{$('#unit').textContent=config.unit;updateAccount();}},
   onRemote:async remote=>{
     const incoming=normalizeState(remote);
     if(cloud.workspace?.name)incoming.settings.unitName=cloud.workspace.name;
