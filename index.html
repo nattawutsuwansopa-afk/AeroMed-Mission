@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b3b80">
+  <meta name="description" content="AeroMed Mission ระบบบริหารกำลังพลและภารกิจเวชศาสตร์การบิน">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <title>AeroMed Mission</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-frame">
+    <aside class="sidebar" aria-label="เมนูหลัก">
+      <div class="sidebar-brand">
+        <div class="brand-emblem" aria-hidden="true"><span>AM</span></div>
+        <div>
+          <strong>AeroMed</strong>
+          <span>Mission</span>
+        </div>
+      </div>
+      <p class="sidebar-title">ระบบบริหารกำลังพล<br>และภารกิจเวชศาสตร์การบิน</p>
+      <nav class="side-nav">
+        <button type="button" data-tab="active"><span class="nav-icon">⌂</span><span>หน้าหลัก</span></button>
+        <button type="button" onclick="editTask()"><span class="nav-icon">＋</span><span>จัดชุดภารกิจ</span></button>
+        <button type="button" data-tab="people"><span class="nav-icon">◎</span><span>รายชื่อข้าราชการ</span></button>
+        <button type="button" data-tab="history"><span class="nav-icon">◷</span><span>ประวัติภารกิจ</span></button>
+        <button type="button" id="sideBackupBtn"><span class="nav-icon">▱</span><span>สำรอง / นำเข้าข้อมูล</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <button type="button" id="installBtn" class="install-button" hidden>ติดตั้งแอปบนอุปกรณ์นี้</button>
+        <div class="side-account">
+          <div class="avatar" id="sideAvatar">AM</div>
+          <div><strong id="sideUserName">โหมด Local</strong><span id="sideUserRole">ยังไม่เชื่อม Cloud</span></div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenu" type="button" aria-label="เปิดเมนู">☰</button>
+        <div class="page-brand">
+          <div class="page-brand-icon" aria-hidden="true">✚</div>
+          <div>
+            <small id="unit"></small>
+            <h1>AeroMed Mission</h1>
+            <p>ระบบบริหารกำลังพลและภารกิจเวชศาสตร์การบิน</p>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button class="top-ghost" id="backupBtn" type="button">สำรองข้อมูล</button>
+          <button class="top-ghost" id="restoreBtn" type="button">นำเข้าข้อมูล</button>
+          <button class="top-primary" type="button" onclick="editTask()">+ จัดชุดภารกิจ</button>
+          <input id="restoreFile" type="file" accept="application/json,.json" hidden>
+          <details class="account-menu" id="accountMenu">
+            <summary><span class="avatar small" id="topAvatar">AM</span><span class="account-copy"><b id="topUserName">Local</b><small id="topWorkspace">AeroMed Mission</small></span><span>⌄</span></summary>
+            <div class="account-popover">
+              <div><strong id="menuUserName">โหมด Local</strong><span id="menuUserEmail">ข้อมูลอยู่ในเครื่องนี้</span></div>
+              <button type="button" id="syncNowBtn">ซิงค์ข้อมูลตอนนี้</button>
+              <button type="button" id="openAuthBtn">เข้าสู่ระบบ / สมัครใช้งาน</button>
+              <button type="button" id="logoutBtn" class="danger-text" hidden>ออกจากระบบ</button>
+            </div>
+          </details>
+        </div>
+      </header>
+
+      <main class="app-shell">
+        <section class="workspace-strip">
+          <div>
+            <span class="eyebrow">AVIATION MEDICINE OPERATIONS</span>
+            <h2>ภาพรวมการปฏิบัติภารกิจ</h2>
+            <p>จัดกำลังพล ตรวจวันทับซ้อน ติดตามสถานะ และซิงค์ข้อมูลข้ามอุปกรณ์</p>
+          </div>
+          <div class="sync-panel" id="syncPanel">
+            <span class="sync-dot" id="syncDot"></span>
+            <div><strong id="syncLabel">พร้อมใช้งานแบบ Local</strong><small id="syncDetail">ข้อมูลถูกเก็บในอุปกรณ์นี้</small></div>
+          </div>
+        </section>
+
+        <section id="summary" class="summary-grid" aria-label="สรุปข้อมูล"></section>
+
+        <section class="content-panel">
+          <nav class="tabs" aria-label="ข้อมูลภารกิจ">
+            <button data-tab="active" type="button">ภารกิจปัจจุบัน / ล่วงหน้า</button>
+            <button data-tab="history" type="button">ประวัติภารกิจ</button>
+            <button data-tab="people" type="button">รายชื่อข้าราชการ</button>
+          </nav>
+
+          <section id="actions" class="toolbar">
+            <div class="search-wrap">
+              <span aria-hidden="true">⌕</span>
+              <input type="search" id="search" placeholder="ค้นหาชื่อ ภารกิจ สถานที่" aria-label="ค้นหา">
+            </div>
+            <span id="count" class="count-pill"></span>
+            <div id="tools"></div>
+          </section>
+
+          <div id="list" class="content-grid"></div>
+        </section>
+
+        <footer class="storage-footer">
+          <div class="storage-icon">▰</div>
+          <div><strong id="footerStorageTitle">พร้อมใช้งานการจัดเก็บข้อมูล</strong><span id="storageStatus">ข้อมูลจัดเก็บในเบราว์เซอร์เครื่องนี้</span></div>
+          <span class="footer-status" id="footerStatus">พร้อมใช้งาน</span>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <dialog id="editorDialog"><form id="editor"></form></dialog>
+
+  <dialog id="dataDialog" class="small-dialog">
+    <section class="dialog-card">
+      <div class="dialog-head"><div><span class="eyebrow">DATA MANAGEMENT</span><h2>สำรองและนำเข้าข้อมูล</h2></div><button type="button" data-close-dialog="dataDialog">×</button></div>
+      <p>ดาวน์โหลดไฟล์สำรองเก็บไว้ หรือใช้ไฟล์ JSON เพื่อนำข้อมูลเดิมกลับเข้าระบบ</p>
+      <div class="dialog-actions"><button type="button" id="dialogBackupBtn" class="primary">ดาวน์โหลดไฟล์สำรอง</button><button type="button" id="dialogRestoreBtn">เลือกไฟล์เพื่อนำเข้า</button></div>
+    </section>
+  </dialog>
+
+  <div id="authGate" class="auth-gate" hidden>
+    <section class="auth-card">
+      <div class="auth-visual">
+        <div class="auth-logo">AM</div>
+        <span class="eyebrow light">AEROMED MISSION</span>
+        <h2>บริหารภารกิจเวชศาสตร์การบิน<br>จากทุกอุปกรณ์</h2>
+        <p>ข้อมูลกำลังพลและภารกิจจะเชื่อมต่อกับพื้นที่หน่วยงานเดียวกัน เมื่อออนไลน์ระบบจะซิงค์ให้อัตโนมัติ</p>
+        <div class="auth-feature"><span>✓</span> ใช้งานบนคอมพิวเตอร์ แท็บเล็ต และโทรศัพท์</div>
+        <div class="auth-feature"><span>✓</span> Offline-first พร้อมซิงค์เมื่อกลับมาออนไลน์</div>
+        <div class="auth-feature"><span>✓</span> แยกข้อมูลตามหน่วยงานและสิทธิ์สมาชิก</div>
+      </div>
+      <div class="auth-form-wrap">
+        <button class="auth-close" id="authClose" type="button" aria-label="ปิด">×</button>
+        <div class="auth-tabs"><button type="button" data-auth-tab="login" class="active">เข้าสู่ระบบ</button><button type="button" data-auth-tab="register">สมัครใช้งาน</button></div>
+        <form id="loginForm" class="auth-form">
+          <h2>ยินดีต้อนรับกลับ</h2><p>เข้าสู่ระบบเพื่อซิงค์ข้อมูลของหน่วยงาน</p>
+          <label>อีเมล<input name="email" type="email" autocomplete="email" required placeholder="name@agency.go.th"></label>
+          <label>รหัสผ่าน<input name="password" type="password" autocomplete="current-password" required minlength="8" placeholder="อย่างน้อย 8 ตัวอักษร"></label>
+          <button class="auth-submit" type="submit">เข้าสู่ระบบ</button>
+        </form>
+        <form id="registerForm" class="auth-form" hidden>
+          <h2>สร้างบัญชีผู้ใช้งาน</h2><p>หลังสมัคร สามารถสร้างหน่วยงานใหม่หรือเข้าร่วมด้วยรหัสหน่วยงาน</p>
+          <label>ชื่อ - นามสกุล<input name="name" type="text" autocomplete="name" required></label>
+          <label>อีเมล<input name="email" type="email" autocomplete="email" required></label>
+          <label>รหัสผ่าน<input name="password" type="password" autocomplete="new-password" required minlength="8"></label>
+          <label>ยืนยันรหัสผ่าน<input name="confirmPassword" type="password" autocomplete="new-password" required minlength="8"></label>
+          <button class="auth-submit" type="submit">สมัครใช้งาน</button>
+        </form>
+        <p id="authMessage" class="auth-message" role="status"></p>
+        <button id="localModeBtn" class="local-mode" type="button">ใช้งานแบบ Local ชั่วคราว</button>
+      </div>
+    </section>
+  </div>
+
+  <dialog id="workspaceDialog" class="workspace-dialog">
+    <section class="dialog-card">
+      <div class="dialog-head"><div><span class="eyebrow">FIRST SETUP</span><h2>เชื่อมพื้นที่หน่วยงาน</h2></div></div>
+      <p>เลือกสร้างพื้นที่ใหม่สำหรับหน่วยงาน หรือใช้รหัสเพื่อเข้าร่วมพื้นที่ที่มีอยู่แล้ว</p>
+      <div class="workspace-choices">
+        <form id="createWorkspaceForm">
+          <h3>สร้างหน่วยงานใหม่</h3>
+          <label>ชื่อหน่วยงาน<input name="name" required placeholder="เช่น ศูนย์เวชศาสตร์การบิน"></label>
+          <button class="primary" type="submit">สร้างพื้นที่หน่วยงาน</button>
+        </form>
+        <div class="or-line"><span>หรือ</span></div>
+        <form id="joinWorkspaceForm">
+          <h3>เข้าร่วมหน่วยงานเดิม</h3>
+          <label>รหัสหน่วยงาน<input name="code" required maxlength="12" placeholder="เช่น A1B2C3D4" autocapitalize="characters"></label>
+          <button type="submit">เข้าร่วมด้วยรหัส</button>
+        </form>
+      </div>
+      <p id="workspaceMessage" class="auth-message" role="status"></p>
+    </section>
+  </dialog>
+
+  <script src="config.js"></script>
+  <script src="cloud-config.js"></script>
+  <script src="core.js"></script>
+  <script src="cloud.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
