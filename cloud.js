@@ -119,6 +119,12 @@
     const row=rpcRow(await rpc('join_workspace',{p_code:String(code||'').trim().toUpperCase()}));if(!row?.workspace_id)throw Error('ไม่พบรหัสหน่วยงาน');
     const ws={id:row.workspace_id,name:row.workspace_name,join_code:row.join_code};saveWorkspace(ws,row.role||'editor');hooks.onWorkspace?.({workspace:ws,role,cached:false});emitAuth();await pull(true);return ws;
   }
+  async function renameWorkspace(name){
+    if(!workspace)throw Error('ยังไม่ได้เชื่อมหน่วยงาน');
+    if(role!=='admin')throw Error('ต้องใช้สิทธิ์ผู้ดูแลระบบ');
+    const row=rpcRow(await rpc('update_workspace_name',{p_workspace_id:workspace.id,p_name:String(name||'').trim()}));if(!row?.workspace_id)throw Error('เปลี่ยนชื่อหน่วยงานไม่สำเร็จ');
+    const ws={...workspace,id:row.workspace_id,name:row.workspace_name,join_code:row.join_code||workspace.join_code};saveWorkspace(ws,role);hooks.onWorkspace?.({workspace:ws,role,cached:false});emitAuth();return ws;
+  }
   async function fetchRemote(){
     if(!workspace)return null;
     const data=await request('/rest/v1/workspace_state?select=payload,version,updated_at&workspace_id=eq.'+encodeURIComponent(workspace.id)+'&limit=1');
@@ -168,7 +174,7 @@
     boot();
   }
   window.aeroCloud={
-    enabled,init,signIn,signUp,signOut,createWorkspace,joinWorkspace,pull,push,queuePush,forceSync,uploadDocument,getDocumentUrl,deleteDocument,
+    enabled,init,signIn,signUp,signOut,createWorkspace,joinWorkspace,renameWorkspace,pull,push,queuePush,forceSync,uploadDocument,getDocumentUrl,deleteDocument,
     get user(){return user;},get workspace(){return workspace;},get role(){return role;},get version(){return version;}
   };
 })();

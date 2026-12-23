@@ -23,7 +23,7 @@ function normalizeState(value){
     ...base,
     personnel:Array.isArray(base.personnel)?base.personnel.map((p,i)=>({...p,order:Number.isFinite(p.order)?p.order:i+1,unavailablePeriods:Array.isArray(p.unavailablePeriods)?p.unavailablePeriods:[]})):[],
     assignments:Array.isArray(base.assignments)?base.assignments.map(m=>({...m,staffIds:Array.isArray(m.staffIds)?m.staffIds:[],missionCategory:m.missionCategory||'unit'})):[],
-    settings:{...(base.settings||{}),unitName:(base.settings||{}).unitName||config.unit}
+    settings:{...(base.settings||{}),unitName:(base.settings||{}).unitName||config.unit,logoDataUrl:(base.settings||{}).logoDataUrl||''}
   };
 }
 let state,raw,tab='active',picked=new Set(),shown=[],statusFilter='all',historyMonth='';
@@ -36,7 +36,7 @@ try{
 function commit(next,{syncCloud=true,skipConflict=false}={}){
   try{
     if(!skipConflict&&localStorage.getItem(storageKey)!==raw){alert('ข้อมูลเปลี่ยนจากหน้าต่างอื่น กรุณาโหลดหน้าใหม่ก่อนบันทึก');return false;}
-    const normalized=normalizeState(next),json=JSON.stringify(normalized);localStorage.setItem(storageKey,json);raw=json;state=normalized;
+    const normalized=normalizeState(next),json=JSON.stringify(normalized);localStorage.setItem(storageKey,json);raw=json;state=normalized;applyBranding();
     const status=$('#storageStatus');if(status)status.textContent='บันทึกในอุปกรณ์ล่าสุด '+new Intl.DateTimeFormat('th-TH',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'}).format(new Date());
     if(syncCloud&&cloud?.enabled&&cloud.user&&cloud.workspace)cloud.queuePush(state);
     return true;
@@ -49,7 +49,7 @@ function switchStorage(workspaceId){
   const cached=localStorage.getItem(storageKey);
   if(cached!==null){raw=cached;state=normalizeState(JSON.parse(cached));}
   else{raw=JSON.stringify(state);localStorage.setItem(storageKey,raw);}
-  picked.clear();search.value='';render();
+  picked.clear();search.value='';applyBranding();render();
 }
 function stateEmpty(value){const v=normalizeState(value);return !v.personnel.length&&!v.assignments.length;}
 function mergeRows(first=[],second=[]){
@@ -104,7 +104,8 @@ function render(){
   document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(tab===b.dataset.tab)));
   const q=search.value.trim().toLocaleLowerCase('th-TH'),tools=$('#tools'),list=$('#list');
   if(tab==='people'){
-    tools.innerHTML='<button class="primary" type="button" onclick="editPerson()">+ เพิ่มรายชื่อ</button>';
+    tools.innerHTML='<button type="button" id="bulkRosterBtn">นำเข้ารายชื่อ</button><button class="primary" type="button" onclick="editPerson()">+ เพิ่มรายชื่อ</button>';
+    const bulkRosterBtn=$('#bulkRosterBtn');if(bulkRosterBtn)bulkRosterBtn.onclick=openRosterImporter;
     const people=orderedAllPersonnel().filter(p=>p.active!==false&&[p.name,p.position,p.department].join(' ').toLocaleLowerCase('th-TH').includes(q));
     $('#count').textContent=people.length+' คน';
     const departments=[...new Set(people.map(p=>p.department||'ไม่ระบุแผนก'))];
@@ -172,6 +173,50 @@ function editPerson(id){
   $('#addPeriod').onclick=()=>{periods.insertAdjacentHTML('beforeend',periodRow());periods.lastElementChild?.querySelector('[data-period-start]')?.focus();};
   periods.onclick=e=>{const button=e.target.closest('[data-remove-period]');if(button)button.closest('.period-row')?.remove();};
 }
+
+let rosterImportState={file:null,rows:[]};
+function rosterImportMessage(text,success=false){const el=$('#rosterImportMessage');if(el){el.textContent=text||'';el.classList.toggle('success',success);}}
+function rosterNorm(name){return window.aeroPdfImporter?.normalizeName?window.aeroPdfImporter.normalizeName(name):String(name||'').toLocaleLowerCase('th-TH').replace(/[\s.,()\-]/g,'');}
+function rosterExisting(name){const n=rosterNorm(name);return (state.personnel||[]).find(p=>rosterNorm(p.name)===n);}
+function rosterRowMarkup(row={}){
+  const existing=rosterExisting(row.name),checked=!existing||$('#rosterDuplicateMode')?.value==='update';
+  return '<tr data-roster-row><td><input type="checkbox" data-roster="include"'+(checked?' checked':'')+'></td><td><input data-roster="name" value="'+h(row.name||'')+'" placeholder="ยศ ชื่อ นามสกุล"></td><td><input data-roster="position" value="'+h(row.position||'')+'" placeholder="ตำแหน่ง"></td><td><input data-roster="department" value="'+h(row.department||'')+'" placeholder="แผนก / ฝ่าย / กอง"></td><td class="roster-status">'+(existing?'<span class="status-badge status-today">มีในระบบแล้ว</span>':'<span class="status-badge status-active">รายชื่อใหม่</span>')+'</td><td><button type="button" class="remove-pdf-row" data-remove-roster>ลบ</button></td></tr>';
+}
+function openRosterImporter(){
+  if(cloud?.enabled&&cloud.user&&cloud.workspace&&cloud.role==='viewer')return showToast('บัญชีนี้มีสิทธิ์ดูข้อมูลเท่านั้น');
+  rosterImportState={file:null,rows:[]};if($('#rosterImportFile'))$('#rosterImportFile').value='';if($('#rosterFileName'))$('#rosterFileName').textContent='รองรับ .xlsx, .xls, .csv และ .tsv';if($('#rosterImportResult'))$('#rosterImportResult').hidden=true;rosterImportMessage('');$('#rosterImportDialog')?.showModal();
+}
+function readRosterPreviewRows(){
+  return [...document.querySelectorAll('#rosterRows [data-roster-row]')].filter(row=>row.querySelector('[data-roster="include"]')?.checked).map(row=>{
+    const get=n=>row.querySelector('[data-roster="'+n+'"]')?.value?.trim?.()||'';
+    return {name:get('name'),position:get('position'),department:get('department')};
+  }).filter(r=>r.name);
+}
+function refreshRosterStatuses(){
+  document.querySelectorAll('#rosterRows [data-roster-row]').forEach(row=>{
+    const name=row.querySelector('[data-roster="name"]')?.value||'',existing=rosterExisting(name),cell=row.querySelector('.roster-status');
+    if(cell)cell.innerHTML=existing?'<span class="status-badge status-today">มีในระบบแล้ว</span>':'<span class="status-badge status-active">รายชื่อใหม่</span>';
+  });
+}
+async function saveRosterImport(){
+  const rows=readRosterPreviewRows();if(!rows.length)return rosterImportMessage('ยังไม่มีรายชื่อที่เลือกบันทึก');
+  const mode=$('#rosterDuplicateMode')?.value||'skip',now=new Date().toISOString(),people=[...state.personnel];let added=0,updated=0,skipped=0;
+  const byName=new Map(people.map(p=>[rosterNorm(p.name),p]));
+  for(const row of rows){
+    const norm=rosterNorm(row.name);if(!norm)continue;const existing=byName.get(norm);
+    if(existing){
+      if(mode!=='update'){skipped++;continue;}
+      const next={...existing,position:row.position||existing.position||'',department:row.department||existing.department||'ไม่ระบุแผนก',updatedAt:now};
+      const i=people.findIndex(p=>p.id===existing.id);if(i>=0)people[i]=next;byName.set(norm,next);updated++;continue;
+    }
+    const person={id:uid(),name:row.name.trim(),position:row.position||'',department:row.department||'ไม่ระบุแผนก',order:people.length+1,unavailablePeriods:[],createdAt:now,updatedAt:now};
+    people.push(person);byName.set(norm,person);added++;
+  }
+  if(!added&&!updated)return rosterImportMessage('ไม่มีข้อมูลใหม่ให้บันทึก'+(skipped?' · ข้ามชื่อซ้ำ '+skipped+' คน':''));
+  if(!commit({...state,personnel:people}))return rosterImportMessage('บันทึกรายชื่อไม่สำเร็จ');
+  tab='people';search.value='';picked.clear();render();$('#rosterImportDialog')?.close();showToast('นำเข้ารายชื่อสำเร็จ · เพิ่ม '+added+' คน'+(updated?' · อัปเดต '+updated+' คน':'')+(skipped?' · ข้าม '+skipped+' คน':''));
+}
+
 function documentKindLabel(doc){const type=String(doc?.mimeType||'');return type.startsWith('image/')?'IMAGE':'PDF';}
 function documentAttachmentMarkup(doc){
   return '<section class="form-section attachment-section"><h3>เอกสารคำสั่ง / รูปภาพประกอบ</h3><p>แนบ PDF หรือรูปภาพจากเครื่อง/กล้องโทรศัพท์ เพื่อเปิดดูย้อนหลังและซิงค์ไปยังอุปกรณ์อื่น</p>'+
@@ -356,6 +401,76 @@ if($('#pdfRows')){
 if($('#savePdfImportBtn'))$('#savePdfImportBtn').onclick=()=>savePdfImport().catch(error=>pdfImportMessage(error.message||'นำเข้าข้อมูลไม่สำเร็จ'));
 for(const [source,target] of [['#pdfDefaultTitle','title'],['#pdfDefaultLocation','location'],['#pdfDefaultStart','startDate'],['#pdfDefaultEnd','endDate']]){const input=$(source);if(input)input.onchange=()=>document.querySelectorAll('#pdfRows [data-field="'+target+'"]').forEach(el=>{if(!el.value)el.value=input.value;});}
 
+const rosterFile=$('#rosterImportFile');
+if($('#sideRosterImportBtn'))$('#sideRosterImportBtn').onclick=()=>{document.body.classList.remove('menu-open');openRosterImporter();};
+if(rosterFile)rosterFile.onchange=()=>{const file=rosterFile.files?.[0];rosterImportState={file:file||null,rows:[]};if($('#rosterFileName'))$('#rosterFileName').textContent=file?file.name:'รองรับ .xlsx, .xls, .csv และ .tsv';if($('#rosterImportResult'))$('#rosterImportResult').hidden=true;rosterImportMessage('');};
+if($('#readRosterBtn'))$('#readRosterBtn').onclick=async()=>{
+  const file=rosterImportState.file;if(!file)return rosterImportMessage('กรุณาเลือกไฟล์รายชื่อก่อน');
+  const button=$('#readRosterBtn');button.disabled=true;rosterImportMessage('กำลังอ่านไฟล์...');
+  try{
+    const parsed=await window.aeroRosterImporter.parse(file);rosterImportState={file,rows:parsed.rows||[]};
+    if(!rosterImportState.rows.length)return rosterImportMessage('ไม่พบรายชื่อในไฟล์ กรุณาตรวจหัวตารางและข้อมูล');
+    $('#rosterRows').innerHTML=rosterImportState.rows.map(rosterRowMarkup).join('');$('#rosterImportResult').hidden=false;
+    const duplicate=rosterImportState.rows.filter(r=>rosterExisting(r.name)).length;$('#rosterSummary').textContent=(parsed.sheetName?parsed.sheetName+' · ':'')+rosterImportState.rows.length+' แถว · พบชื่อซ้ำ '+duplicate+' คน';rosterImportMessage('พร้อมตรวจทานก่อนบันทึก',true);
+  }catch(error){rosterImportMessage(error.message||'อ่านไฟล์รายชื่อไม่สำเร็จ');}finally{button.disabled=false;}
+};
+if($('#rosterRows')){
+  $('#rosterRows').onclick=e=>{const btn=e.target.closest('[data-remove-roster]');if(btn)btn.closest('[data-roster-row]')?.remove();};
+  $('#rosterRows').oninput=e=>{if(e.target.matches('[data-roster="name"]'))refreshRosterStatuses();};
+}
+if($('#addRosterRowBtn'))$('#addRosterRowBtn').onclick=()=>{$('#rosterRows').insertAdjacentHTML('beforeend',rosterRowMarkup({}));};
+if($('#saveRosterImportBtn'))$('#saveRosterImportBtn').onclick=()=>saveRosterImport().catch(error=>rosterImportMessage(error.message||'นำเข้ารายชื่อไม่สำเร็จ'));
+if($('#rosterDuplicateMode'))$('#rosterDuplicateMode').onchange=()=>{const update=$('#rosterDuplicateMode').value==='update';document.querySelectorAll('#rosterRows [data-roster-row]').forEach(row=>{const name=row.querySelector('[data-roster="name"]')?.value||'';if(rosterExisting(name)){const box=row.querySelector('[data-roster="include"]');if(box)box.checked=update;}});};
+
+if($('#sideSettingsBtn'))$('#sideSettingsBtn').onclick=()=>{document.body.classList.remove('menu-open');openSettings();};
+if($('#menuSettingsBtn'))$('#menuSettingsBtn').onclick=openSettings;
+let pendingSettingsLogo=null;
+if($('#settingsLogoFile'))$('#settingsLogoFile').onchange=async()=>{try{pendingSettingsLogo=await imageToLogoDataUrl($('#settingsLogoFile').files?.[0]);updateSettingsLogoPreview(pendingSettingsLogo);settingsMessage('เตรียมโลโก้เรียบร้อย',true);}catch(error){pendingSettingsLogo=null;settingsMessage(error.message);}};
+if($('#removeLogoBtn'))$('#removeLogoBtn').onclick=()=>{pendingSettingsLogo='';if($('#settingsLogoFile'))$('#settingsLogoFile').value='';updateSettingsLogoPreview('');settingsMessage('โลโก้จะถูกลบเมื่อกดบันทึก');};
+if($('#settingsUnitName'))$('#settingsUnitName').oninput=()=>{if(!($('#settingsLogoPreview')?.hidden===false))updateSettingsLogoPreview(pendingSettingsLogo??(state.settings.logoDataUrl||''));};
+if($('#settingsForm'))$('#settingsForm').onsubmit=async e=>{
+  e.preventDefault();const name=$('#settingsUnitName')?.value.trim();if(!name)return settingsMessage('กรุณาระบุชื่อหน่วยงาน');
+  if(cloud?.enabled&&cloud.user&&cloud.workspace&&cloud.role!=='admin')return settingsMessage('ต้องใช้สิทธิ์ผู้ดูแลระบบ');
+  const logo=pendingSettingsLogo===null?(state.settings.logoDataUrl||''):pendingSettingsLogo;settingsMessage('กำลังบันทึก...');
+  try{
+    if(cloud?.enabled&&cloud.user&&cloud.workspace){if(!navigator.onLine)return settingsMessage('การเปลี่ยนชื่อหน่วยงานบน Cloud ต้องเชื่อมต่ออินเทอร์เน็ต');await cloud.renameWorkspace(name);}
+    const next={...state,settings:{...state.settings,unitName:name,logoDataUrl:logo}};if(!commit(next))return settingsMessage('บันทึกการตั้งค่าไม่สำเร็จ');
+    pendingSettingsLogo=null;applyBranding();updateAccount();$('#settingsDialog')?.close();showToast('บันทึกชื่อและโลโก้หน่วยงานแล้ว');
+  }catch(error){settingsMessage(error.message||'บันทึกการตั้งค่าไม่สำเร็จ');}
+};
+
+
+function applyBranding(){
+  const name=state?.settings?.unitName||cloud?.workspace?.name||config.unit,logo=state?.settings?.logoDataUrl||'';
+  ['#unit','#sidebarUnitName'].forEach(sel=>{if($(sel))$(sel).textContent=name;});
+  if($('#topWorkspace'))$('#topWorkspace').textContent=name||'AeroMed Mission';
+  for(const [imgSel,fallbackSel] of [['#sideUnitLogo','#sideUnitLogoFallback'],['#authUnitLogo','#authUnitLogoFallback']]){
+    const img=$(imgSel),fallback=$(fallbackSel);if(!img||!fallback)continue;
+    if(logo){img.src=logo;img.hidden=false;fallback.hidden=true;}else{img.removeAttribute?.('src');img.hidden=true;fallback.hidden=false;fallback.textContent=initials(name);}
+  }
+}
+function settingsMessage(text,success=false){const el=$('#settingsMessage');if(el){el.textContent=text||'';el.classList.toggle('success',success);}}
+function updateSettingsLogoPreview(dataUrl){
+  const img=$('#settingsLogoPreview'),fallback=$('#settingsLogoFallback');if(!img||!fallback)return;
+  if(dataUrl){img.src=dataUrl;img.hidden=false;fallback.hidden=true;}else{img.removeAttribute?.('src');img.hidden=true;fallback.hidden=false;fallback.textContent=initials($('#settingsUnitName')?.value||state.settings.unitName);}
+}
+function openSettings(){
+  pendingSettingsLogo=null;
+  if(cloud?.enabled&&cloud.user&&cloud.workspace&&cloud.role!=='admin')return showToast('การตั้งค่าหน่วยงานสำหรับบัญชี Cloud ต้องใช้สิทธิ์ผู้ดูแลระบบ');
+  if($('#settingsUnitName'))$('#settingsUnitName').value=state.settings.unitName||cloud?.workspace?.name||config.unit;
+  if($('#settingsLogoFile'))$('#settingsLogoFile').value='';settingsMessage('');updateSettingsLogoPreview(state.settings.logoDataUrl||'');$('#settingsDialog')?.showModal();
+}
+async function imageToLogoDataUrl(file){
+  if(!file?.size)return state.settings.logoDataUrl||'';
+  if(file.size>5*1024*1024)throw Error('โลโก้ต้องมีขนาดไม่เกิน 5 MB');
+  if(!/^image\/(jpeg|png|webp)$/i.test(file.type||''))throw Error('รองรับโลโก้ JPG, PNG และ WebP');
+  const src=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('อ่านไฟล์โลโก้ไม่สำเร็จ'));r.readAsDataURL(file);});
+  const image=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('ไฟล์โลโก้ไม่ถูกต้อง'));img.src=src;});
+  const max=512,scale=Math.min(1,max/Math.max(image.naturalWidth||image.width,image.naturalHeight||image.height)),canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round((image.naturalWidth||image.width)*scale));canvas.height=Math.max(1,Math.round((image.naturalHeight||image.height)*scale));
+  const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0,canvas.width,canvas.height);return canvas.toDataURL('image/png');
+}
+
 function setSyncStatus(info={}){
   const panel=$('#syncPanel');if(panel)panel.dataset.state=info.state||'local';
   if($('#syncLabel'))$('#syncLabel').textContent=info.label||'พร้อมใช้งาน';
@@ -367,8 +482,8 @@ function initials(name){return String(name||'AM').trim().split(/\s+/).slice(0,2)
 function updateAccount(){
   const u=cloud?.user,w=cloud?.workspace,name=u?.user_metadata?.full_name||u?.email||'โหมด Local',role=cloud?.role||'local';
   ['#sideUserName','#topUserName','#menuUserName'].forEach(sel=>{if($(sel))$(sel).textContent=name;});
-  if($('#sideUserRole'))$('#sideUserRole').textContent=w?((role==='admin'?'ผู้ดูแลระบบ':role==='editor'?'ผู้ใช้งาน':'ผู้ดู')+' · '+w.name):'ยังไม่เชื่อม Cloud';
-  if($('#topWorkspace'))$('#topWorkspace').textContent=w?.name||'AeroMed Mission';
+  if($('#sideUserRole'))$('#sideUserRole').textContent=w?((role==='admin'?'ผู้ดูแลระบบ':role==='editor'?'ผู้ใช้งาน':'ผู้ดู')+' · '+(state?.settings?.unitName||w.name)):'ยังไม่เชื่อม Cloud';
+  if($('#topWorkspace'))$('#topWorkspace').textContent=state?.settings?.unitName||w?.name||'AeroMed Mission';
   if($('#menuUserEmail'))$('#menuUserEmail').textContent=u?(u.email+(w?.join_code?' · รหัสหน่วยงาน '+w.join_code:'')):'ข้อมูลอยู่ในเครื่องนี้';
   ['#sideAvatar','#topAvatar'].forEach(sel=>{if($(sel))$(sel).textContent=initials(name);});
   if($('#logoutBtn'))$('#logoutBtn').hidden=!u;
@@ -408,18 +523,17 @@ if($('#installBtn'))$('#installBtn').onclick=async()=>{if(!installPrompt)return;
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 window.addEventListener('online',()=>setTimeout(()=>syncPendingDocuments().catch(()=>{}),1200));
 
-$('#unit').textContent=config.unit;
-render();updateAccount();
+applyBranding();render();updateAccount();
 if(cloud)cloud.init({
   getState:()=>state,
   onConfig:({enabled})=>{if(enabled&&!cloud.user)openAuth();},
   onStatus:setSyncStatus,
   onAuth:()=>{updateAccount();if(cloud.enabled&&!cloud.user)openAuth();else if(cloud.user)closeAuth();},
   onNeedsWorkspace:()=>{if(cloud.user)showWorkspaceSetup();},
-  onWorkspace:({workspace})=>{if(workspace){switchStorage(workspace.id);state.settings.unitName=workspace.name;commit(state,{syncCloud:false,skipConflict:true});$('#unit').textContent=workspace.name;updateAccount();setTimeout(()=>syncPendingDocuments().catch(()=>{}),250);}else{$('#unit').textContent=config.unit;updateAccount();}},
+  onWorkspace:({workspace})=>{if(workspace){switchStorage(workspace.id);if(!state.settings.unitName||state.settings.unitName===config.unit)state.settings.unitName=workspace.name;commit(state,{syncCloud:false,skipConflict:true});applyBranding();updateAccount();setTimeout(()=>syncPendingDocuments().catch(()=>{}),250);}else{applyBranding();updateAccount();}},
   onRemote:async remote=>{
     const incoming=normalizeState(remote);
-    if(cloud.workspace?.name)incoming.settings.unitName=cloud.workspace.name;
+    if(cloud.workspace?.name&&!incoming.settings.unitName)incoming.settings.unitName=cloud.workspace.name;
     if(stateEmpty(incoming)&&!stateEmpty(state)){cloud.queuePush(state);return;}
     if(JSON.stringify(incoming)!==JSON.stringify(state)){commit(incoming,{syncCloud:false,skipConflict:true});render();}
   },

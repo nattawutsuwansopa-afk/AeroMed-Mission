@@ -114,8 +114,27 @@ begin
   return query select ws.id,ws.name,ws.join_code,(select m.role from public.workspace_members m where m.workspace_id=ws.id and m.user_id=uid);
 end; $$;
 
-revoke all on function public.create_workspace(text), public.join_workspace(text) from public;
-grant execute on function public.create_workspace(text), public.join_workspace(text) to authenticated;
+create or replace function public.update_workspace_name(p_workspace_id uuid, p_name text)
+returns table(workspace_id uuid, workspace_name text, join_code text)
+language plpgsql security definer set search_path=public
+as $$
+declare uid uuid; clean_name text; code text;
+begin
+  uid := (select auth.uid());
+  if uid is null then raise exception 'Authentication required'; end if;
+  if not exists(
+    select 1 from public.workspace_members m
+    where m.workspace_id=p_workspace_id and m.user_id=uid and m.status='approved' and m.role='admin'
+  ) then raise exception 'Admin role required'; end if;
+  clean_name := nullif(trim(p_name),'');
+  if clean_name is null then raise exception 'Workspace name required'; end if;
+  update public.workspaces set name=clean_name where id=p_workspace_id returning workspaces.join_code into code;
+  if code is null then raise exception 'Workspace not found'; end if;
+  return query select p_workspace_id,clean_name,code;
+end; $$;
+
+revoke all on function public.create_workspace(text), public.join_workspace(text), public.update_workspace_name(uuid,text) from public;
+grant execute on function public.create_workspace(text), public.join_workspace(text), public.update_workspace_name(uuid,text) to authenticated;
 
 -- Mission documents and captured images (private bucket, separated by workspace id in the first path segment)
 insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)

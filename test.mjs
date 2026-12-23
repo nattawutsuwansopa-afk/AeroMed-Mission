@@ -32,6 +32,7 @@ const c=vm.createContext({
 vm.runInContext(source('config.js'),c);
 vm.runInContext('config.demo=true; config.storageKey="mission-test-v1";',c);
 vm.runInContext(source('core.js'),c);
+vm.runInContext(source('roster-import.js'),c);
 vm.runInContext(source('app.js'),c);
 const run=code=>vm.runInContext(code,c);
 
@@ -61,3 +62,15 @@ assert(source('index.html').includes('capture="environment"'));
 assert(source('document-import.js').includes('extractImage'));
 assert(source('supabase-schema.sql').includes("'image/jpeg'"));
 console.log('PASS: image/camera import wiring');
+
+
+const rosterCsv="ยศ,ชื่อ,นามสกุล,ตำแหน่ง,แผนก\nร.อ.,สมชาย,ใจดี,นักบิน,ปฏิบัติการ\n,สมหญิง,สุขดี,พยาบาล,เวชศาสตร์การบิน";
+const rosterRows=run("window.aeroRosterImporter.parseDelimited("+JSON.stringify(rosterCsv)+")");
+assert.equal(rosterRows.length,2);
+assert.equal(rosterRows[0].name,'ร.อ. สมชาย ใจดี');
+assert.equal(rosterRows[1].department,'เวชศาสตร์การบิน');
+assert(source('index.html').includes('rosterImportDialog'));
+assert(source('index.html').includes('settingsDialog'));
+assert(source('supabase-schema.sql').includes('update_workspace_name'));
+assert(source('sw.js').includes("'./roster-import.js'"));
+console.log('PASS: bulk roster import, organization settings and PWA wiring');

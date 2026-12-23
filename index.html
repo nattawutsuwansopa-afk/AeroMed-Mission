@@ -16,20 +16,23 @@
   <div class="app-frame">
     <aside class="sidebar" aria-label="เมนูหลัก">
       <div class="sidebar-brand">
-        <div class="brand-emblem" aria-hidden="true"><span>AM</span></div>
+        <div class="brand-emblem" aria-hidden="true"><img id="sideUnitLogo" alt="" hidden><span id="sideUnitLogoFallback">AM</span></div>
         <div>
           <strong>AeroMed</strong>
           <span>Mission</span>
         </div>
       </div>
+      <p id="sidebarUnitName" class="sidebar-unit-name"></p>
       <p class="sidebar-title">ระบบบริหารกำลังพล<br>และภารกิจเวชศาสตร์การบิน</p>
       <nav class="side-nav">
         <button type="button" data-tab="active"><span class="nav-icon">⌂</span><span>หน้าหลัก</span></button>
         <button type="button" onclick="editTask()"><span class="nav-icon">＋</span><span>จัดชุดภารกิจ</span></button>
         <button type="button" id="sidePdfImportBtn"><span class="nav-icon">▤</span><span>นำเข้าคำสั่ง / ภาพเอกสาร</span></button>
         <button type="button" data-tab="people"><span class="nav-icon">◎</span><span>รายชื่อข้าราชการ</span></button>
+        <button type="button" id="sideRosterImportBtn"><span class="nav-icon">⇧</span><span>นำเข้ารายชื่อหลายคน</span></button>
         <button type="button" data-tab="history"><span class="nav-icon">◷</span><span>ประวัติภารกิจ</span></button>
         <button type="button" id="sideBackupBtn"><span class="nav-icon">▱</span><span>สำรอง / นำเข้าข้อมูล</span></button>
+        <button type="button" id="sideSettingsBtn"><span class="nav-icon">⚙</span><span>ตั้งค่าหน่วยงาน</span></button>
       </nav>
       <div class="sidebar-bottom">
         <button type="button" id="installBtn" class="install-button" hidden>ติดตั้งแอปบนอุปกรณ์นี้</button>
@@ -62,6 +65,7 @@
             <div class="account-popover">
               <div><strong id="menuUserName">โหมด Local</strong><span id="menuUserEmail">ข้อมูลอยู่ในเครื่องนี้</span></div>
               <button type="button" id="syncNowBtn">ซิงค์ข้อมูลตอนนี้</button>
+              <button type="button" id="menuSettingsBtn">ตั้งค่าหน่วยงาน</button>
               <button type="button" id="openAuthBtn">เข้าสู่ระบบ / สมัครใช้งาน</button>
               <button type="button" id="logoutBtn" class="danger-text" hidden>ออกจากระบบ</button>
             </div>
@@ -149,10 +153,48 @@
     </section>
   </dialog>
 
+
+  <dialog id="rosterImportDialog" class="roster-import-dialog">
+    <section class="dialog-card roster-import-card">
+      <div class="dialog-head"><div><span class="eyebrow">BULK PERSONNEL IMPORT</span><h2>นำเข้ารายชื่อหลายคน</h2></div><button type="button" data-close-dialog="rosterImportDialog">×</button></div>
+      <p class="pdf-import-lead">แนบไฟล์ Excel หรือ CSV ระบบจะจับคอลัมน์ชื่อ ตำแหน่ง และแผนกให้อัตโนมัติ แล้วให้ตรวจทานก่อนบันทึก</p>
+      <div class="roster-upload-row">
+        <label class="pdf-drop"><span class="pdf-drop-icon">XLS</span><span><b>เลือกไฟล์รายชื่อ</b><small id="rosterFileName">รองรับ .xlsx, .xls, .csv และ .tsv</small></span><input id="rosterImportFile" type="file" accept=".xlsx,.xls,.csv,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,text/tab-separated-values"></label>
+        <label class="roster-mode">กรณีชื่อซ้ำ<select id="rosterDuplicateMode"><option value="skip">ข้ามรายชื่อที่มีอยู่แล้ว</option><option value="update">อัปเดตตำแหน่ง/แผนกของชื่อเดิม</option></select></label>
+        <button type="button" class="primary" id="readRosterBtn">อ่านไฟล์รายชื่อ</button>
+      </div>
+      <div id="rosterImportResult" hidden>
+        <div class="pdf-result-head"><div><h3>รายชื่อที่อ่านได้</h3><p id="rosterSummary"></p></div><button type="button" id="addRosterRowBtn">+ เพิ่มแถว</button></div>
+        <div class="pdf-table-wrap"><table class="roster-grid"><thead><tr><th>ใช้</th><th>ยศ ชื่อ นามสกุล</th><th>ตำแหน่ง</th><th>แผนก / ฝ่าย / กอง</th><th>สถานะ</th><th></th></tr></thead><tbody id="rosterRows"></tbody></table></div>
+        <p id="rosterImportMessage" class="auth-message" role="status"></p>
+        <div class="dialog-actions pdf-actions"><button type="button" data-close-dialog="rosterImportDialog">ยกเลิก</button><button type="button" class="primary" id="saveRosterImportBtn">บันทึกรายชื่อที่เลือก</button></div>
+      </div>
+    </section>
+  </dialog>
+
+  <dialog id="settingsDialog" class="settings-dialog">
+    <section class="dialog-card">
+      <div class="dialog-head"><div><span class="eyebrow">ORGANIZATION SETTINGS</span><h2>ตั้งค่าหน่วยงาน</h2></div><button type="button" data-close-dialog="settingsDialog">×</button></div>
+      <form id="settingsForm">
+        <label>ชื่อหน่วยงาน<input id="settingsUnitName" name="unitName" required maxlength="120" placeholder="เช่น ศูนย์เวชศาสตร์การบิน"></label>
+        <div class="logo-setting">
+          <div class="logo-preview"><img id="settingsLogoPreview" alt="ตัวอย่างโลโก้" hidden><span id="settingsLogoFallback">AM</span></div>
+          <div>
+            <label>โลโก้หน่วยงาน<input id="settingsLogoFile" name="logo" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"></label>
+            <p>แนะนำไฟล์สี่เหลี่ยม PNG/JPG/WebP ขนาดไม่เกิน 5 MB ระบบจะย่อให้เหมาะกับหน้าเว็บอัตโนมัติ</p>
+            <button type="button" id="removeLogoBtn">ลบโลโก้</button>
+          </div>
+        </div>
+        <p id="settingsMessage" class="auth-message" role="status"></p>
+        <div class="dialog-actions"><button type="button" data-close-dialog="settingsDialog">ยกเลิก</button><button type="submit" class="primary">บันทึกการตั้งค่า</button></div>
+      </form>
+    </section>
+  </dialog>
+
   <div id="authGate" class="auth-gate" hidden>
     <section class="auth-card">
       <div class="auth-visual">
-        <div class="auth-logo">AM</div>
+        <div class="auth-logo"><img id="authUnitLogo" alt="" hidden><span id="authUnitLogoFallback">AM</span></div>
         <span class="eyebrow light">AEROMED MISSION</span>
         <h2>บริหารภารกิจเวชศาสตร์การบิน<br>จากทุกอุปกรณ์</h2>
         <p>ข้อมูลกำลังพลและภารกิจจะเชื่อมต่อกับพื้นที่หน่วยงานเดียวกัน เมื่อออนไลน์ระบบจะซิงค์ให้อัตโนมัติ</p>
@@ -210,6 +252,7 @@
   <script src="cloud.js"></script>
   <script src="document-store.js"></script>
   <script src="document-import.js"></script>
+  <script src="roster-import.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
