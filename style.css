@@ -66,11 +66,11 @@ body{
 .sidebar::after{left:-110px;bottom:-85px;width:365px;height:235px;border-width:28px;border-color:rgba(74,143,246,.16)}
 .sidebar-brand{flex-direction:column;justify-content:center;gap:10px;text-align:center;padding:2px 4px 4px}
 .brand-emblem{
-  width:88px;height:88px;border-radius:22px;background:linear-gradient(145deg,#fff7d6,#e1bf59);
+  width:96px;height:96px;border-radius:22px;background:linear-gradient(145deg,#fff7d6,#e1bf59);
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.85),0 12px 28px rgba(0,21,57,.22);
   font-size:1.35rem
 }
-.brand-emblem img{padding:7px;object-fit:contain}
+.brand-emblem img{width:100%;height:100%;padding:0;object-fit:contain}
 .sidebar-brand-copy strong{font-size:1.33rem;line-height:1.15;letter-spacing:-.01em}
 .sidebar-brand-copy span{margin-top:4px;font-size:.66rem;letter-spacing:.16em;color:#a9cdfd;font-weight:800}
 .sidebar-unit-name{margin:14px 4px 4px;text-align:center;font-size:.79rem;color:#d8eaff}
@@ -247,6 +247,9 @@ button:active:not(:disabled){transform:translateY(1px)}
 @media(max-width:480px){
   .summary-grid{grid-template-columns:1fr}.summary-card{min-height:92px}.summary-card small{display:block}.topbar{gap:7px}.page-brand h1{font-size:1.02rem}.page-brand-icon{display:none}.account-menu summary{min-width:0}.workspace-strip{margin-bottom:14px}.app-shell{width:calc(100% - 18px)}
 }
-/* Uploaded unit marks keep their natural proportions and are never cropped. */
-.brand-emblem:has(img:not([hidden])){background:transparent;box-shadow:none;border-radius:0}
-.brand-emblem:has(img:not([hidden])) img{padding:0;border-radius:0;object-fit:contain;filter:drop-shadow(0 6px 12px rgba(0,20,55,.18))}
+/* Uploaded unit marks are transparent, centered, and keep their natural proportions. */
+.brand-emblem:has(img:not([hidden])){width:108px;height:108px;background:transparent!important;box-shadow:none!important;border-radius:0;overflow:visible}
+.brand-emblem:has(img:not([hidden])) img{display:block;width:100%;height:100%;padding:0!important;border-radius:0;object-fit:contain;filter:drop-shadow(0 7px 14px rgba(0,20,55,.2))}
+.logo-preview:has(img:not([hidden])){background:transparent!important;border-color:#dce7f4;box-shadow:none}
+.logo-preview:has(img:not([hidden])) img,.auth-logo:has(img:not([hidden])) img{padding:0!important;object-fit:contain;background:transparent}
+.auth-logo:has(img:not([hidden])){background:transparent;box-shadow:none}

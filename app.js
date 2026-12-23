@@ -458,7 +458,7 @@ if($('#settingsForm'))$('#settingsForm').onsubmit=async e=>{
   const logo=pendingSettingsLogo===null?(state.settings.logoDataUrl||''):pendingSettingsLogo;settingsMessage('กำลังบันทึก...');
   try{
     if(cloud?.enabled&&cloud.user&&cloud.workspace){if(!navigator.onLine)return settingsMessage('การเปลี่ยนชื่อหน่วยงานบน Cloud ต้องเชื่อมต่ออินเทอร์เน็ต');await cloud.renameWorkspace(name);}
-    const next={...state,settings:{...state.settings,unitName:name,logoDataUrl:logo}};if(!commit(next))return settingsMessage('บันทึกการตั้งค่าไม่สำเร็จ');
+    const next={...state,settings:{...state.settings,unitName:name,logoDataUrl:logo,logoProcessedVersion:logo?1:0}};if(!commit(next))return settingsMessage('บันทึกการตั้งค่าไม่สำเร็จ');
     pendingSettingsLogo=null;applyBranding();updateAccount();$('#settingsDialog')?.close();showToast('บันทึกชื่อและโลโก้หน่วยงานแล้ว');
   }catch(error){settingsMessage(error.message||'บันทึกการตั้งค่าไม่สำเร็จ');}
 };
@@ -490,9 +490,39 @@ async function imageToLogoDataUrl(file){
   if(!/^image\/(jpeg|png|webp)$/i.test(file.type||''))throw Error('รองรับโลโก้ JPG, PNG และ WebP');
   const src=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('อ่านไฟล์โลโก้ไม่สำเร็จ'));r.readAsDataURL(file);});
   const image=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('ไฟล์โลโก้ไม่ถูกต้อง'));img.src=src;});
-  const max=512,scale=Math.min(1,max/Math.max(image.naturalWidth||image.width,image.naturalHeight||image.height)),canvas=document.createElement('canvas');
-  canvas.width=Math.max(1,Math.round((image.naturalWidth||image.width)*scale));canvas.height=Math.max(1,Math.round((image.naturalHeight||image.height)*scale));
-  const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0,canvas.width,canvas.height);return canvas.toDataURL('image/png');
+  const sourceMax=900,sourceScale=Math.min(1,sourceMax/Math.max(image.naturalWidth||image.width,image.naturalHeight||image.height)),canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round((image.naturalWidth||image.width)*sourceScale));canvas.height=Math.max(1,Math.round((image.naturalHeight||image.height)*sourceScale));
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+  const data=ctx.getImageData(0,0,canvas.width,canvas.height),px=data.data,w=canvas.width,h=canvas.height;
+  const corners=[[0,0],[w-1,0],[0,h-1],[w-1,h-1]].map(([x,y])=>{const i=(y*w+x)*4;return [px[i],px[i+1],px[i+2],px[i+3]];});
+  const avg=corners.reduce((a,c)=>a.map((v,i)=>v+c[i]),[0,0,0,0]).map(v=>v/corners.length);
+  const cornerSpread=Math.max(...corners.map(c=>Math.hypot(c[0]-avg[0],c[1]-avg[1],c[2]-avg[2]))),bright=(avg[0]+avg[1]+avg[2])/3;
+  if(avg[3]>220&&cornerSpread<42&&bright>150){
+    const seen=new Uint8Array(w*h),queue=new Int32Array(w*h),seed=(x,y)=>{const n=y*w+x;if(seen[n])return;const i=n*4,d=Math.hypot(px[i]-avg[0],px[i+1]-avg[1],px[i+2]-avg[2]);if(px[i+3]&&d<68){seen[n]=1;queue[tail++]=n;}};let head=0,tail=0;
+    for(let x=0;x<w;x++){seed(x,0);seed(x,h-1)}for(let y=0;y<h;y++){seed(0,y);seed(w-1,y)}
+    while(head<tail){const n=queue[head++],x=n%w,y=(n/w)|0,i=n*4;px[i+3]=0;if(x>0)seed(x-1,y);if(x+1<w)seed(x+1,y);if(y>0)seed(x,y-1);if(y+1<h)seed(x,y+1)}
+    ctx.putImageData(data,0,0);
+  }
+  const cleaned=ctx.getImageData(0,0,w,h).data;let minX=w,minY=h,maxX=-1,maxY=-1;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(cleaned[(y*w+x)*4+3]>18){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;}}
+  if(maxX<minX||maxY<minY)return canvas.toDataURL('image/png');
+  const contentW=maxX-minX+1,contentH=maxY-minY+1,pad=Math.max(4,Math.round(Math.max(contentW,contentH)*.035));
+  minX=Math.max(0,minX-pad);minY=Math.max(0,minY-pad);maxX=Math.min(w-1,maxX+pad);maxY=Math.min(h-1,maxY+pad);
+  const cropW=maxX-minX+1,cropH=maxY-minY+1,max=512,scale=Math.min(1,max/Math.max(cropW,cropH)),out=document.createElement('canvas');
+  out.width=Math.max(1,Math.round(cropW*scale));out.height=Math.max(1,Math.round(cropH*scale));
+  out.getContext('2d').drawImage(canvas,minX,minY,cropW,cropH,0,0,out.width,out.height);
+  return out.toDataURL('image/png');
+}
+
+let logoNormalizationRunning=false;
+async function normalizeExistingLogo(){
+  const logo=state?.settings?.logoDataUrl||'';
+  if(!logo||state?.settings?.logoProcessedVersion===1||logoNormalizationRunning)return;
+  logoNormalizationRunning=true;
+  try{
+    const blob=await fetch(logo).then(r=>r.blob()),file=new File([blob],'unit-logo.'+(blob.type==='image/jpeg'?'jpg':blob.type==='image/webp'?'webp':'png'),{type:blob.type||'image/png'}),cleaned=await imageToLogoDataUrl(file);
+    if(cleaned){const next={...state,settings:{...state.settings,logoDataUrl:cleaned,logoProcessedVersion:1}};commit(next);}
+  }catch{}finally{logoNormalizationRunning=false;}
 }
 
 function setSyncStatus(info={}){
@@ -547,14 +577,14 @@ if($('#installBtn'))$('#installBtn').onclick=async()=>{if(!installPrompt)return;
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 window.addEventListener('online',()=>setTimeout(()=>syncPendingDocuments().catch(()=>{}),1200));
 
-applyBranding();render();updateAccount();
+applyBranding();render();updateAccount();normalizeExistingLogo().catch(()=>{});
 if(cloud)cloud.init({
   getState:()=>state,
   onConfig:({enabled})=>{if(enabled&&!cloud.user)openAuth();},
   onStatus:setSyncStatus,
   onAuth:()=>{updateAccount();if(cloud.enabled&&!cloud.user)openAuth();else if(cloud.user)closeAuth();},
   onNeedsWorkspace:()=>{if(cloud.user)showWorkspaceSetup();},
-  onWorkspace:({workspace})=>{if(workspace){switchStorage(workspace.id);if(!state.settings.unitName||state.settings.unitName===config.unit)state.settings.unitName=workspace.name;commit(state,{syncCloud:false,skipConflict:true});applyBranding();updateAccount();setTimeout(()=>syncPendingDocuments().catch(()=>{}),250);}else{applyBranding();updateAccount();}},
+  onWorkspace:({workspace})=>{if(workspace){switchStorage(workspace.id);if(!state.settings.unitName||state.settings.unitName===config.unit)state.settings.unitName=workspace.name;commit(state,{syncCloud:false,skipConflict:true});applyBranding();updateAccount();normalizeExistingLogo().catch(()=>{});setTimeout(()=>syncPendingDocuments().catch(()=>{}),250);}else{applyBranding();updateAccount();}},
   onRemote:async remote=>{
     const incoming=normalizeState(remote);
     if(cloud.workspace?.name&&!incoming.settings.unitName)incoming.settings.unitName=cloud.workspace.name;
