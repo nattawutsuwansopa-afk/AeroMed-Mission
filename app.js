@@ -91,19 +91,30 @@ function summaryData(){
 function renderSummary(){
   const box=$('#summary');if(!box)return;
   const data=summaryData();
-  box.innerHTML=[
-    ['ข้าราชการในบัญชี',data.people.length+' คน','รายชื่อที่พร้อมนำไปจัดภารกิจ'],
-    ['ภารกิจปัจจุบัน / ล่วงหน้า',data.visible.length+' ภารกิจ','วงเงินรวม '+formatMoney(data.amount)+' บาท'],
-    ['กำลังปฏิบัติวันนี้',data.current.length+' ภารกิจ',data.busyToday.size+' คนอยู่ในภารกิจวันนี้'],
-    ['ว่างวันนี้',data.freeToday.length+' คน','ไม่ติดภารกิจและไม่มีช่วงไม่พร้อม']
-  ].map(x=>'<article class="summary-card"><span>'+h(x[0])+'</span><b>'+h(x[1])+'</b><small>'+h(x[2])+'</small></article>').join('');
+  const items=[
+    ['people','ข้าราชการทั้งหมด',data.people.length+' คน','รายชื่อที่พร้อมจัดชุดภารกิจ','◎'],
+    ['calendar','ภารกิจปัจจุบัน / ล่วงหน้า',data.visible.length+' ภารกิจ','วงเงินรวม '+formatMoney(data.amount)+' บาท','▣'],
+    ['mission','กำลังปฏิบัติภารกิจวันนี้',data.busyToday.size+' คน','จาก '+data.current.length+' ภารกิจ','▰'],
+    ['ready','พร้อมใช้งานวันนี้',data.freeToday.length+' คน','ไม่ติดภารกิจ และไม่มีช่วงไม่พร้อม','✓']
+  ];
+  box.innerHTML=items.map(x=>'<article class="summary-card summary-'+x[0]+'"><div class="summary-icon" aria-hidden="true">'+h(x[4])+'</div><div class="summary-copy"><span>'+h(x[1])+'</span><b>'+h(x[2])+'</b><small>'+h(x[3])+'</small></div></article>').join('');
+}
+function renderLastActivity(){
+  const rows=[...(state.assignments||[]),...(state.personnel||[])];
+  const latest=rows.map(x=>({item:x,time:Date.parse(x.updatedAt||x.createdAt||0)||0})).sort((a,b)=>b.time-a.time)[0];
+  const text=$('#lastActivityText'),time=$('#lastActivityTime');if(!text||!time)return;
+  if(!latest?.time){text.textContent='ยังไม่มีการแก้ไขข้อมูล';time.textContent='—';return;}
+  const isMission=Object.prototype.hasOwnProperty.call(latest.item,'startDate');
+  text.textContent=isMission?'อัปเดตภารกิจ: '+(latest.item.title||'ไม่ระบุชื่อ'):'อัปเดตรายชื่อ: '+(latest.item.name||'ไม่ระบุชื่อ');
+  time.textContent=new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'}).format(new Date(latest.time));
 }
 function emptyMarkup(title,detail){return '<div class="empty-state"><b>'+h(title)+'</b><span>'+h(detail)+'</span></div>';}
 function render(){
-  renderSummary();
+  renderSummary();renderLastActivity();
   document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(tab===b.dataset.tab)));
   const q=search.value.trim().toLocaleLowerCase('th-TH'),tools=$('#tools'),list=$('#list');
   if(tab==='people'){
+    list.className='content-grid people-grid';
     tools.innerHTML='<button type="button" id="bulkRosterBtn">นำเข้ารายชื่อ</button><button class="primary" type="button" onclick="editPerson()">+ เพิ่มรายชื่อ</button>';
     const bulkRosterBtn=$('#bulkRosterBtn');if(bulkRosterBtn)bulkRosterBtn.onclick=openRosterImporter;
     const people=orderedAllPersonnel().filter(p=>p.active!==false&&[p.name,p.position,p.department].join(' ').toLocaleLowerCase('th-TH').includes(q));
@@ -122,8 +133,11 @@ function render(){
     tools.innerHTML='<select id="statusFilter" aria-label="กรองสถานะ"><option value="all">ทุกสถานะ</option><option value="active">กำลังปฏิบัติ</option><option value="today">สิ้นสุดวันนี้</option><option value="upcoming">ล่วงหน้า</option></select><button id="all" type="button">เลือกทั้งหมด</button><button id="none" type="button">ยกเลิกเลือก</button><button class="primary" id="print" type="button">พิมพ์ที่เลือก</button>';
     const filter=$('#statusFilter');if(filter){filter.value=statusFilter;filter.onchange=()=>{statusFilter=filter.value;picked.clear();render();};}
   }
+  list.className='content-grid mission-table';
   $('#count').textContent=shown.length+' ภารกิจ';
-  list.innerHTML=shown.map(m=>missionCard(m,tab==='history')).join('')||emptyMarkup(tab==='history'?'ยังไม่มีประวัติที่ตรงกับเงื่อนไข':'ยังไม่มีภารกิจที่ตรงกับเงื่อนไข',tab==='history'?'ลองเปลี่ยนเดือนหรือคำค้นหา':'กด “จัดชุดภารกิจ” เพื่อสร้างรายการใหม่');
+  const missionHead='<div class="mission-table-head" aria-hidden="true"><span></span><span>ภารกิจ</span><span>สถานที่</span><span>วันที่</span><span>ผู้รับผิดชอบ</span><span>สถานะ</span><span>การดำเนินการ</span></div>';
+  const missionRows=shown.map(m=>missionCard(m,tab==='history')).join('');
+  list.innerHTML=shown.length?missionHead+missionRows:emptyMarkup(tab==='history'?'ยังไม่มีประวัติที่ตรงกับเงื่อนไข':'ยังไม่มีภารกิจที่ตรงกับเงื่อนไข',tab==='history'?'ลองเปลี่ยนเดือนหรือคำค้นหา':'กด “จัดชุดภารกิจ” เพื่อสร้างรายการใหม่');
   const all=$('#all'),none=$('#none'),print=$('#print');
   if(all)all.onclick=()=>{picked=new Set(shown.map(m=>m.id));sync();};
   if(none)none.onclick=()=>{picked.clear();sync();};
@@ -132,8 +146,18 @@ function render(){
 }
 function missionCard(m,history){
   const status=history?{key:'history',label:'เสร็จแล้ว'}:assignmentStatus(m);
-  const peopleCount=assignmentPeople(m).length,doc=m.sourceDocument,docLabel=documentKindLabel(doc);
-  return '<article class="mission-card"><div class="card-title-row"><h3><label><input type="checkbox" data-pick="'+h(m.id)+'"> <span>'+h(m.title||'ไม่ระบุชื่อภารกิจ')+'</span></label></h3><span class="status-badge status-'+h(status.key)+'">'+h(status.label)+'</span></div><p class="location">'+h(m.location||'ไม่ระบุสถานที่')+'</p><div class="date-strip">'+h(formatThaiDate(m.startDate,true))+' – '+h(formatThaiDate(m.endDate,true))+h(missionDurationSuffix(m.startDate,m.endDate))+'</div><p class="leader">หัวหน้าชุด: '+h(personnelName(m.leaderId))+(m.participantDetails?.[m.leaderId]?.duty?'<span class="participant-duty">'+h(m.participantDetails[m.leaderId].duty)+'</span>':'')+'</p>'+renderAssignmentStaff(m)+(m.note?'<p class="card-note">'+h(m.note)+'</p>':'')+'<div class="card-meta"><span>กำลังพล '+peopleCount+' คน · '+formatMoney(m.amount)+' บาท</span><span>'+h(missionCategoryLabels[missionCategoryOf(m)])+'</span></div>'+(doc?'<div class="card-meta"><span class="document-chip">'+h(docLabel)+' · '+h(doc.fileName||'เอกสารคำสั่ง')+(doc.pendingUpload?' · รอซิงค์':'')+'</span></div>':'')+'<div class="card-meta"><span>ผู้บันทึก: '+h(m.createdByName||'-')+(m.updatedByName?' · แก้ไขโดย '+h(m.updatedByName):'')+'</span></div><div class="card-actions"><button type="button" data-edit="'+h(m.id)+'">แก้ไข</button>'+(doc?'<button type="button" data-doc="'+h(m.id)+'">เปิดเอกสาร</button>':'')+'</div></article>';
+  const peopleCount=assignmentPeople(m).length,doc=m.sourceDocument,docLabel=documentKindLabel(doc),leader=personnelName(m.leaderId);
+  const staff=renderAssignmentStaff(m);
+  return '<article class="mission-card mission-row">'+
+    '<div class="mission-cell mission-check"><input type="checkbox" data-pick="'+h(m.id)+'" aria-label="เลือก '+h(m.title||'ภารกิจ')+'"></div>'+
+    '<div class="mission-cell mission-title-cell"><span class="mission-symbol" aria-hidden="true">✚</span><div><h3>'+h(m.title||'ไม่ระบุชื่อภารกิจ')+'</h3><small>'+h(missionCategoryLabels[missionCategoryOf(m)])+' · '+peopleCount+' คน · '+formatMoney(m.amount)+' บาท</small></div></div>'+
+    '<div class="mission-cell mission-location"><span class="cell-icon" aria-hidden="true">⌖</span><span>'+h(m.location||'ไม่ระบุสถานที่')+'</span></div>'+
+    '<div class="mission-cell mission-date"><span class="cell-icon" aria-hidden="true">▣</span><span>'+h(formatThaiDate(m.startDate,true))+' – '+h(formatThaiDate(m.endDate,true))+'</span></div>'+
+    '<div class="mission-cell mission-leader"><span class="cell-icon" aria-hidden="true">◎</span><span>'+h(leader)+'</span></div>'+
+    '<div class="mission-cell mission-status"><span class="status-badge status-'+h(status.key)+'">'+h(status.label)+'</span></div>'+
+    '<div class="mission-cell mission-actions"><button type="button" data-edit="'+h(m.id)+'" title="แก้ไขภารกิจ" aria-label="แก้ไขภารกิจ">✎</button>'+(doc?'<button type="button" data-doc="'+h(m.id)+'" title="เปิดเอกสาร" aria-label="เปิดเอกสาร">▤</button>':'')+'</div>'+
+    '<details class="mission-row-detail"><summary>รายละเอียดเพิ่มเติม</summary><div class="mission-detail-grid"><div><b>หัวหน้าชุด</b><span>'+h(leader)+'</span>'+(m.participantDetails?.[m.leaderId]?.duty?'<small>'+h(m.participantDetails[m.leaderId].duty)+'</small>':'')+'</div><div><b>กำลังพลร่วมภารกิจ</b>'+staff+'</div>'+(m.note?'<div><b>หมายเหตุ</b><span>'+h(m.note)+'</span></div>':'')+(doc?'<div><b>เอกสารแนบ</b><span class="document-chip">'+h(docLabel)+' · '+h(doc.fileName||'เอกสารคำสั่ง')+(doc.pendingUpload?' · รอซิงค์':'')+'</span></div>':'')+'<div><b>ผู้บันทึก</b><span>'+h(m.createdByName||'-')+(m.updatedByName?' · แก้ไขโดย '+h(m.updatedByName):'')+'</span></div></div></details>'+
+    '</article>';
 }
 function sync(){
   document.querySelectorAll('[data-pick]').forEach(b=>b.checked=picked.has(b.dataset.pick));

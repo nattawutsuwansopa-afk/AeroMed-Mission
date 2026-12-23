@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.5 — Modern Operations Dashboard
+- ปรับ UI/UX ใหม่ตาม Dashboard ที่เลือก: Sidebar, Header, ปุ่ม, Summary cards และพื้นที่เนื้อหา
+- ปรับโลโก้หน่วยงานให้แสดงแบบ `object-fit: contain` โดยไม่ครอป
+- รายการภารกิจแบบตารางบน Desktop พร้อม responsive Card บน Mobile
+- เพิ่มรายละเอียดภารกิจแบบพับ/ขยายโดยไม่ออกจากหน้าหลัก
+- เพิ่มแผงข้อมูลที่แก้ไขล่าสุด
+- ปรับเงา ระยะห่าง สีสถานะ และ interaction ของปุ่มให้ทันสมัยขึ้น
+- อัปเดต PWA cache เป็น v5
+
 ## v1.4 — Bulk Personnel & Organization Branding
 - เพิ่มการนำเข้ารายชื่อหลายคนจาก Excel (.xlsx/.xls) และ CSV/TSV
 - จับคอลัมน์ชื่อ/ยศ/นามสกุล/ตำแหน่ง/แผนกให้อัตโนมัติ พร้อมหน้าตรวจทานก่อนบันทึก

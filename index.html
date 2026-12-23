@@ -17,13 +17,13 @@
     <aside class="sidebar" aria-label="เมนูหลัก">
       <div class="sidebar-brand">
         <div class="brand-emblem" aria-hidden="true"><img id="sideUnitLogo" alt="" hidden><span id="sideUnitLogoFallback">AM</span></div>
-        <div>
-          <strong>AeroMed</strong>
-          <span>Mission</span>
+        <div class="sidebar-brand-copy">
+          <strong>AeroMed Mission</strong>
+          <span>AVIATION MEDICINE</span>
         </div>
       </div>
       <p id="sidebarUnitName" class="sidebar-unit-name"></p>
-      <p class="sidebar-title">ระบบบริหารกำลังพล<br>และภารกิจเวชศาสตร์การบิน</p>
+      <p class="sidebar-title">ระบบบริหารกำลังพลและภารกิจ<br>เวชศาสตร์การบิน</p>
       <nav class="side-nav">
         <button type="button" data-tab="active"><span class="nav-icon">⌂</span><span>หน้าหลัก</span></button>
         <button type="button" onclick="editTask()"><span class="nav-icon">＋</span><span>จัดชุดภารกิจ</span></button>
@@ -55,10 +55,10 @@
           </div>
         </div>
         <div class="top-actions">
-          <button class="top-ghost" id="backupBtn" type="button">สำรองข้อมูล</button>
-          <button class="top-ghost" id="restoreBtn" type="button">นำเข้าข้อมูล</button>
-          <button class="top-ghost" id="pdfImportBtn" type="button">อ่านเอกสาร</button>
-          <button class="top-primary" type="button" onclick="editTask()">+ จัดชุดภารกิจ</button>
+          <button class="top-ghost" id="backupBtn" type="button"><span aria-hidden="true">▱</span>สำรองข้อมูล</button>
+          <button class="top-ghost" id="restoreBtn" type="button"><span aria-hidden="true">⇧</span>นำเข้าข้อมูล</button>
+          <button class="top-ghost" id="pdfImportBtn" type="button"><span aria-hidden="true">▤</span>อ่านเอกสาร</button>
+          <button class="top-primary" type="button" onclick="editTask()"><span aria-hidden="true">＋</span>จัดชุดภารกิจ</button>
           <input id="restoreFile" type="file" accept="application/json,.json" hidden>
           <details class="account-menu" id="accountMenu">
             <summary><span class="avatar small" id="topAvatar">AM</span><span class="account-copy"><b id="topUserName">Local</b><small id="topWorkspace">AeroMed Mission</small></span><span>⌄</span></summary>
@@ -107,11 +107,18 @@
           <div id="list" class="content-grid"></div>
         </section>
 
-        <footer class="storage-footer">
-          <div class="storage-icon">▰</div>
-          <div><strong id="footerStorageTitle">พร้อมใช้งานการจัดเก็บข้อมูล</strong><span id="storageStatus">ข้อมูลจัดเก็บในเบราว์เซอร์เครื่องนี้</span></div>
-          <span class="footer-status" id="footerStatus">พร้อมใช้งาน</span>
-        </footer>
+        <section class="footer-grid" aria-label="สถานะระบบ">
+          <footer class="storage-footer">
+            <div class="storage-icon">▰</div>
+            <div><strong id="footerStorageTitle">พร้อมใช้งานการจัดเก็บข้อมูล</strong><span id="storageStatus">ข้อมูลจัดเก็บในเบราว์เซอร์เครื่องนี้</span></div>
+            <span class="footer-status" id="footerStatus">พร้อมใช้งาน</span>
+          </footer>
+          <aside class="activity-card">
+            <div class="activity-icon">↻</div>
+            <div><strong>ข้อมูลล่าสุด</strong><span id="lastActivityText">ยังไม่มีการแก้ไขข้อมูล</span></div>
+            <b id="lastActivityTime">—</b>
+          </aside>
+        </section>
       </main>
     </div>
   </div>
