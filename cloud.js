@@ -92,9 +92,9 @@
     if(!enabled||!user||!workspace)throw Error('กรุณาเข้าสู่ระบบและเชื่อมหน่วยงานก่อนอัปโหลดเอกสาร');
     if(!navigator.onLine)throw Error('ออฟไลน์ · เอกสารจะรอซิงค์เมื่อกลับมาออนไลน์');
     await ensureFreshSession();
-    const response=await fetch(base+'/storage/v1/object/mission-documents/'+storageObjectPath(path),{method:'POST',headers:{'apikey':cfg.anonKey,'Authorization':'Bearer '+session.access_token,'Content-Type':file.type||'application/pdf','x-upsert':'true'},body:file});
+    const response=await fetch(base+'/storage/v1/object/mission-documents/'+storageObjectPath(path),{method:'POST',headers:{'apikey':cfg.anonKey,'Authorization':'Bearer '+session.access_token,'Content-Type':file.type||'application/octet-stream','x-upsert':'true'},body:file});
     const text=await response.text();let data=null;if(text){try{data=JSON.parse(text);}catch{data=text;}}
-    if(!response.ok)throw Error(data?.message||data?.error||('อัปโหลด PDF ไม่สำเร็จ ('+response.status+')'));
+    if(!response.ok)throw Error(data?.message||data?.error||('อัปโหลดเอกสารไม่สำเร็จ ('+response.status+')'));
     return {path:String(path),data};
   }
   async function getDocumentUrl(path,expiresIn=3600){

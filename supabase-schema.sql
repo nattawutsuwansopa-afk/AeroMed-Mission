@@ -117,10 +117,10 @@ end; $$;
 revoke all on function public.create_workspace(text), public.join_workspace(text) from public;
 grant execute on function public.create_workspace(text), public.join_workspace(text) to authenticated;
 
--- PDF mission documents (private bucket, separated by workspace id in the first path segment)
+-- Mission documents and captured images (private bucket, separated by workspace id in the first path segment)
 insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
-values ('mission-documents','mission-documents',false,26214400,array['application/pdf'])
-on conflict (id) do update set public=false,file_size_limit=26214400,allowed_mime_types=array['application/pdf'];
+values ('mission-documents','mission-documents',false,26214400,array['application/pdf','image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public=false,file_size_limit=26214400,allowed_mime_types=array['application/pdf','image/jpeg','image/png','image/webp'];
 
 drop policy if exists "mission_docs_select_member" on storage.objects;
 drop policy if exists "mission_docs_insert_editor" on storage.objects;

@@ -16,7 +16,7 @@
   }
   async function put(id,file,extra={}){
     if(!id||!file)throw Error('ข้อมูลเอกสารไม่ครบ');
-    await withStore('readwrite',store=>store.put({id,blob:file,name:file.name||extra.name||'document.pdf',type:file.type||extra.type||'application/pdf',size:Number(file.size||extra.size||0),updatedAt:new Date().toISOString(),...extra}));
+    await withStore('readwrite',store=>store.put({id,blob:file,name:file.name||extra.name||'document',type:file.type||extra.type||'application/octet-stream',size:Number(file.size||extra.size||0),updatedAt:new Date().toISOString(),...extra}));
     return id;
   }
   async function get(id){

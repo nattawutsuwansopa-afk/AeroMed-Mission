@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.3 — Mobile Camera & Image OCR
+- แนบ JPG/PNG/WebP ใน Smart Document Import
+- ถ่ายภาพเอกสารจากกล้องหลังของโทรศัพท์โดยตรง
+- OCR ไทย/อังกฤษจากภาพถ่าย แล้วกระจายข้อมูลเข้าตารางตรวจทาน
+- เก็บและซิงค์รูปภาพต้นฉบับผ่าน IndexedDB / Supabase Private Storage
+- ปรับการแสดงเอกสารแนบให้รองรับทั้ง PDF และ IMAGE
+
+# Changelog
+
 ## v1.1 — Smart PDF Import
 
 - เพิ่มปุ่ม **อ่าน PDF** และเมนู **นำเข้าคำสั่ง PDF**
@@ -13,3 +22,10 @@
 - ซิงค์ PDF ไป Supabase Storage แบบ Private พร้อม RLS แยกตาม Workspace
 - เอกสารที่แนบขณะ Offline จะรออัปโหลดเมื่อกลับมา Online
 - แสดงหน้าที่/เวลาของเจ้าหน้าที่ที่นำเข้าจากเอกสารในรายละเอียดภารกิจและหน้าพิมพ์
+
+## v1.2 Web
+- เพิ่มแพ็กเกจ deploy สำหรับ Static HTTPS hosting
+- เพิ่ม `vercel.json` และ `netlify.toml`
+- เพิ่ม security headers สำหรับเว็บจริง
+- ป้องกัน search engine indexing โดยค่าเริ่มต้น
+- เพิ่มคู่มือ `WEB-DEPLOY.md` สำหรับโดเมนและ Supabase Auth redirect

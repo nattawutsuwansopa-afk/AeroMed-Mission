@@ -1,4 +1,4 @@
-const CACHE='aeromed-mission-v2';
+const CACHE='aeromed-mission-v3';
 const APP=['./','./index.html','./style.css','./config.js','./cloud-config.js','./core.js','./cloud.js','./document-store.js','./document-import.js','./app.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(APP)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

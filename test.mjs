@@ -56,3 +56,8 @@ assert.equal(run("initial().personnel.length"),0);
 const merged=run("mergeStates({personnel:[{id:'p',name:'เก่า',updatedAt:'2026-01-01T00:00:00Z'}],assignments:[]},{personnel:[{id:'p',name:'ใหม่',updatedAt:'2026-01-02T00:00:00Z'}],assignments:[]}).personnel[0].name");
 assert.equal(merged,'ใหม่');
 console.log('PASS: dates, conflicts, unavailable periods, history, selection, printing, storage, departments, blank start, sync merge');
+
+assert(source('index.html').includes('capture="environment"'));
+assert(source('document-import.js').includes('extractImage'));
+assert(source('supabase-schema.sql').includes("'image/jpeg'"));
+console.log('PASS: image/camera import wiring');

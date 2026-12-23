@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0b3b80">
   <meta name="description" content="AeroMed Mission ระบบบริหารกำลังพลและภารกิจเวชศาสตร์การบิน">
+  <meta name="robots" content="noindex,nofollow,noarchive">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -25,7 +26,7 @@
       <nav class="side-nav">
         <button type="button" data-tab="active"><span class="nav-icon">⌂</span><span>หน้าหลัก</span></button>
         <button type="button" onclick="editTask()"><span class="nav-icon">＋</span><span>จัดชุดภารกิจ</span></button>
-        <button type="button" id="sidePdfImportBtn"><span class="nav-icon">▤</span><span>นำเข้าคำสั่ง PDF</span></button>
+        <button type="button" id="sidePdfImportBtn"><span class="nav-icon">▤</span><span>นำเข้าคำสั่ง / ภาพเอกสาร</span></button>
         <button type="button" data-tab="people"><span class="nav-icon">◎</span><span>รายชื่อข้าราชการ</span></button>
         <button type="button" data-tab="history"><span class="nav-icon">◷</span><span>ประวัติภารกิจ</span></button>
         <button type="button" id="sideBackupBtn"><span class="nav-icon">▱</span><span>สำรอง / นำเข้าข้อมูล</span></button>
@@ -53,7 +54,7 @@
         <div class="top-actions">
           <button class="top-ghost" id="backupBtn" type="button">สำรองข้อมูล</button>
           <button class="top-ghost" id="restoreBtn" type="button">นำเข้าข้อมูล</button>
-          <button class="top-ghost" id="pdfImportBtn" type="button">อ่าน PDF</button>
+          <button class="top-ghost" id="pdfImportBtn" type="button">อ่านเอกสาร</button>
           <button class="top-primary" type="button" onclick="editTask()">+ จัดชุดภารกิจ</button>
           <input id="restoreFile" type="file" accept="application/json,.json" hidden>
           <details class="account-menu" id="accountMenu">
@@ -123,12 +124,13 @@
 
   <dialog id="pdfImportDialog" class="pdf-import-dialog">
     <section class="dialog-card pdf-import-card">
-      <div class="dialog-head"><div><span class="eyebrow">SMART PDF IMPORT</span><h2>นำเข้าคำสั่ง / เอกสาร PDF</h2></div><button type="button" data-close-dialog="pdfImportDialog">×</button></div>
-      <p class="pdf-import-lead">แนบเอกสารแล้วระบบจะอ่านข้อมูลและกระจายเป็นช่อง บุคคล หน้าที่ ภารกิจ สถานที่ วันที่ และเวลา เพื่อให้ตรวจทานก่อนบันทึก</p>
+      <div class="dialog-head"><div><span class="eyebrow">SMART DOCUMENT IMPORT</span><h2>นำเข้าคำสั่งจาก PDF หรือรูปภาพ</h2></div><button type="button" data-close-dialog="pdfImportDialog">×</button></div>
+      <p class="pdf-import-lead">แนบ PDF, เลือกรูปจากเครื่อง หรือถ่ายภาพเอกสารด้วยโทรศัพท์ ระบบจะ OCR และกระจายข้อมูลเป็นช่อง บุคคล หน้าที่ ภารกิจ สถานที่ วันที่ และเวลา เพื่อให้ตรวจทานก่อนบันทึก</p>
       <div class="pdf-upload-row">
-        <label class="pdf-drop"><span class="pdf-drop-icon">PDF</span><span><b>เลือกเอกสาร PDF</b><small id="pdfFileName">รองรับเอกสารตัวอักษรและเอกสารสแกน</small></span><input id="pdfImportFile" type="file" accept="application/pdf,.pdf"></label>
-        <label class="pdf-mode">วิธีอ่าน<select id="pdfScanMode"><option value="auto">อัตโนมัติ</option><option value="text">อ่านข้อความใน PDF</option><option value="ocr">OCR เอกสารสแกน</option></select></label>
-        <button type="button" class="primary" id="scanPdfBtn">สแกนและแยกข้อมูล</button>
+        <label class="pdf-drop"><span class="pdf-drop-icon">DOC</span><span><b>เลือก PDF / รูปภาพ</b><small id="pdfFileName">รองรับ PDF, JPG, PNG และ WebP</small></span><input id="pdfImportFile" type="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"></label>
+        <label class="camera-capture"><span class="camera-icon">📷</span><span><b>ถ่ายภาพเอกสาร</b><small>โทรศัพท์จะเปิดกล้องหลัง</small></span><input id="cameraImportFile" type="file" accept="image/*" capture="environment"></label>
+        <label class="pdf-mode">วิธีอ่าน PDF<select id="pdfScanMode"><option value="auto">อัตโนมัติ</option><option value="text">อ่านข้อความใน PDF</option><option value="ocr">OCR เอกสารสแกน</option></select></label>
+        <button type="button" class="primary" id="scanPdfBtn">อ่านและแยกข้อมูล</button>
       </div>
       <div id="pdfProgress" class="pdf-progress" hidden><div><span id="pdfProgressBar"></span></div><p id="pdfProgressText">กำลังเตรียมเอกสาร...</p></div>
       <div id="pdfImportResult" hidden>

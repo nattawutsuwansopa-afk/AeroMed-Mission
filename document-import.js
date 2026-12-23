@@ -49,7 +49,7 @@
   function titleFromLines(lines){
     for(const line of lines){const m=line.match(/^\s*เรื่อง\s*[:：]?\s*(.+)$/);if(m&&m[1].trim().length>3)return normalizeSpaces(m[1]);}
     for(const line of lines)if(/ปฏิบัติ(?:ราชการ|ภารกิจ)|เดินทางไปราชการ|สนับสนุน|ตรวจเยี่ยม|อบรม|ประชุม/.test(line)&&line.length<180)return normalizeSpaces(line.replace(/^\s*[-–•\d.)]+\s*/,''));
-    return 'ภารกิจจากเอกสาร PDF';
+    return 'ภารกิจจากเอกสาร';
   }
   function candidateNameFromLine(line){
     const re=new RegExp('(?:^|\\s)('+rankPattern+')\\s*([ก-๙A-Za-z][ก-๙A-Za-z.\\- ]{2,70})','i'),m=line.match(re);if(!m)return'';
@@ -114,5 +114,22 @@
     }
     const text=pages.join('\n\n');onProgress?.({stage:'done',progress:1});return {text,pageCount:pdf.numPages,method,limitedOcr:(mode==='ocr'?pdf.numPages:low.length)>12};
   }
-  window.aeroPdfImporter={extractPdf,parseMissionDocument,datesInText,timesInText,normalizeName};
+
+  async function imageToCanvas(file){
+    let source=null,width=0,height=0,cleanup=()=>{};
+    if(typeof createImageBitmap==='function'){
+      source=await createImageBitmap(file,{imageOrientation:'from-image'});width=source.width;height=source.height;cleanup=()=>source.close?.();
+    }else{
+      const url=URL.createObjectURL(file),img=document.createElement('img');cleanup=()=>URL.revokeObjectURL(url);img.src=url;await img.decode();source=img;width=img.naturalWidth||img.width;height=img.naturalHeight||img.height;
+    }
+    const maxSide=2600,scale=Math.min(1,maxSide/Math.max(width,height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
+    const ctx=canvas.getContext('2d',{alpha:false});ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(source,0,0,canvas.width,canvas.height);cleanup();return canvas;
+  }
+  async function extractImage(file,{onProgress}={}){
+    const ok=file&&(String(file.type||'').startsWith('image/')||/\.(?:jpe?g|png|webp)$/i.test(file.name||''));if(!ok)throw Error('กรุณาเลือกไฟล์รูปภาพ JPG, PNG หรือ WebP');
+    onProgress?.({stage:'image-load',progress:.08});const canvas=await imageToCanvas(file),Tesseract=await loadTesseract();onProgress?.({stage:'ocr-start',page:1,total:1,progress:.12});
+    const worker=await Tesseract.createWorker(['tha','eng'],1,{logger:m=>{if(m.status==='recognizing text')onProgress?.({stage:'image-ocr',page:1,total:1,progress:Number(m.progress)||0});}});
+    try{const result=await worker.recognize(canvas),text=result?.data?.text||'';onProgress?.({stage:'done',progress:1});return {text,pageCount:1,method:'ocr',kind:'image',limitedOcr:false};}finally{await worker.terminate();}
+  }
+  window.aeroPdfImporter={extractPdf,extractImage,parseMissionDocument,datesInText,timesInText,normalizeName};
 })();

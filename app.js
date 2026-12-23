@@ -131,8 +131,8 @@ function render(){
 }
 function missionCard(m,history){
   const status=history?{key:'history',label:'เสร็จแล้ว'}:assignmentStatus(m);
-  const peopleCount=assignmentPeople(m).length,doc=m.sourceDocument;
-  return '<article class="mission-card"><div class="card-title-row"><h3><label><input type="checkbox" data-pick="'+h(m.id)+'"> <span>'+h(m.title||'ไม่ระบุชื่อภารกิจ')+'</span></label></h3><span class="status-badge status-'+h(status.key)+'">'+h(status.label)+'</span></div><p class="location">'+h(m.location||'ไม่ระบุสถานที่')+'</p><div class="date-strip">'+h(formatThaiDate(m.startDate,true))+' – '+h(formatThaiDate(m.endDate,true))+h(missionDurationSuffix(m.startDate,m.endDate))+'</div><p class="leader">หัวหน้าชุด: '+h(personnelName(m.leaderId))+(m.participantDetails?.[m.leaderId]?.duty?'<span class="participant-duty">'+h(m.participantDetails[m.leaderId].duty)+'</span>':'')+'</p>'+renderAssignmentStaff(m)+(m.note?'<p class="card-note">'+h(m.note)+'</p>':'')+'<div class="card-meta"><span>กำลังพล '+peopleCount+' คน · '+formatMoney(m.amount)+' บาท</span><span>'+h(missionCategoryLabels[missionCategoryOf(m)])+'</span></div>'+(doc?'<div class="card-meta"><span class="document-chip">PDF · '+h(doc.fileName||'เอกสารคำสั่ง')+(doc.pendingUpload?' · รอซิงค์':'')+'</span></div>':'')+'<div class="card-meta"><span>ผู้บันทึก: '+h(m.createdByName||'-')+(m.updatedByName?' · แก้ไขโดย '+h(m.updatedByName):'')+'</span></div><div class="card-actions"><button type="button" data-edit="'+h(m.id)+'">แก้ไข</button>'+(doc?'<button type="button" data-doc="'+h(m.id)+'">เปิด PDF</button>':'')+'</div></article>';
+  const peopleCount=assignmentPeople(m).length,doc=m.sourceDocument,docLabel=documentKindLabel(doc);
+  return '<article class="mission-card"><div class="card-title-row"><h3><label><input type="checkbox" data-pick="'+h(m.id)+'"> <span>'+h(m.title||'ไม่ระบุชื่อภารกิจ')+'</span></label></h3><span class="status-badge status-'+h(status.key)+'">'+h(status.label)+'</span></div><p class="location">'+h(m.location||'ไม่ระบุสถานที่')+'</p><div class="date-strip">'+h(formatThaiDate(m.startDate,true))+' – '+h(formatThaiDate(m.endDate,true))+h(missionDurationSuffix(m.startDate,m.endDate))+'</div><p class="leader">หัวหน้าชุด: '+h(personnelName(m.leaderId))+(m.participantDetails?.[m.leaderId]?.duty?'<span class="participant-duty">'+h(m.participantDetails[m.leaderId].duty)+'</span>':'')+'</p>'+renderAssignmentStaff(m)+(m.note?'<p class="card-note">'+h(m.note)+'</p>':'')+'<div class="card-meta"><span>กำลังพล '+peopleCount+' คน · '+formatMoney(m.amount)+' บาท</span><span>'+h(missionCategoryLabels[missionCategoryOf(m)])+'</span></div>'+(doc?'<div class="card-meta"><span class="document-chip">'+h(docLabel)+' · '+h(doc.fileName||'เอกสารคำสั่ง')+(doc.pendingUpload?' · รอซิงค์':'')+'</span></div>':'')+'<div class="card-meta"><span>ผู้บันทึก: '+h(m.createdByName||'-')+(m.updatedByName?' · แก้ไขโดย '+h(m.updatedByName):'')+'</span></div><div class="card-actions"><button type="button" data-edit="'+h(m.id)+'">แก้ไข</button>'+(doc?'<button type="button" data-doc="'+h(m.id)+'">เปิดเอกสาร</button>':'')+'</div></article>';
 }
 function sync(){
   document.querySelectorAll('[data-pick]').forEach(b=>b.checked=picked.has(b.dataset.pick));
@@ -172,22 +172,23 @@ function editPerson(id){
   $('#addPeriod').onclick=()=>{periods.insertAdjacentHTML('beforeend',periodRow());periods.lastElementChild?.querySelector('[data-period-start]')?.focus();};
   periods.onclick=e=>{const button=e.target.closest('[data-remove-period]');if(button)button.closest('.period-row')?.remove();};
 }
+function documentKindLabel(doc){const type=String(doc?.mimeType||'');return type.startsWith('image/')?'IMAGE':'PDF';}
 function documentAttachmentMarkup(doc){
-  return '<section class="form-section attachment-section"><h3>เอกสารคำสั่ง / เอกสารประกอบ PDF</h3><p>แนบ PDF ไว้กับภารกิจเพื่อเปิดดูย้อนหลังและซิงค์ไปยังอุปกรณ์อื่น</p>'+
-    (doc?'<div class="attachment-existing"><span class="document-chip">PDF · '+h(doc.fileName||'เอกสารแนบ')+(doc.pendingUpload?' · รอซิงค์':'')+'</span><button type="button" id="openExistingPdf">เปิดเอกสารเดิม</button></div>':'')+
-    '<label>เลือกไฟล์ PDF<input name="missionPdf" type="file" accept="application/pdf,.pdf"></label></section>';
+  return '<section class="form-section attachment-section"><h3>เอกสารคำสั่ง / รูปภาพประกอบ</h3><p>แนบ PDF หรือรูปภาพจากเครื่อง/กล้องโทรศัพท์ เพื่อเปิดดูย้อนหลังและซิงค์ไปยังอุปกรณ์อื่น</p>'+
+    (doc?'<div class="attachment-existing"><span class="document-chip">'+h(documentKindLabel(doc))+' · '+h(doc.fileName||'เอกสารแนบ')+(doc.pendingUpload?' · รอซิงค์':'')+'</span><button type="button" id="openExistingPdf">เปิดเอกสารเดิม</button></div>':'')+
+    '<div class="attachment-inputs"><label>เลือก PDF หรือรูปภาพ<input name="missionPdf" type="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"></label><label>ถ่ายรูปเอกสารจากมือถือ<input name="missionCamera" type="file" accept="image/*" capture="environment"></label></div></section>';
 }
 async function fileSha256(file){
   if(!file?.arrayBuffer||!crypto?.subtle)return'';const bytes=await file.arrayBuffer(),hash=await crypto.subtle.digest('SHA-256',bytes);return [...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('');
 }
-function safePdfName(name){return String(name||'document.pdf').replace(/[^a-zA-Z0-9ก-๙._-]+/g,'-').replace(/-+/g,'-').slice(-110)||'document.pdf';}
+function safePdfName(name){return String(name||'document').replace(/[^a-zA-Z0-9ก-๙._-]+/g,'-').replace(/-+/g,'-').slice(-110)||'document.pdf';}
 async function prepareDocumentAttachment(file,existing=null){
   if(!file||!file.size)return existing||null;
-  if(file.type!=='application/pdf'&&!/\.pdf$/i.test(file.name||''))throw Error('รองรับเฉพาะไฟล์ PDF');
-  if(file.size>25*1024*1024)throw Error('ไฟล์ PDF ต้องมีขนาดไม่เกิน 25 MB');
-  const id=existing?.id||uid(),hash=await fileSha256(file),name=file.name||'document.pdf';let localSaved=false;
+  const type=String(file.type||''),name=file.name||'document',isPdf=type==='application/pdf'||/\.pdf$/i.test(name),isImage=type.startsWith('image/')||/\.(?:jpe?g|png|webp)$/i.test(name);if(!isPdf&&!isImage)throw Error('รองรับไฟล์ PDF, JPG, PNG และ WebP');
+  if(file.size>25*1024*1024)throw Error('เอกสารต้องมีขนาดไม่เกิน 25 MB');
+  const id=existing?.id||uid(),hash=await fileSha256(file);let localSaved=false;
   if(window.aeroDocuments){try{await window.aeroDocuments.put(id,file,{hash});localSaved=true;}catch(error){if(!(cloud?.enabled&&cloud.user&&cloud.workspace&&navigator.onLine))throw error;}}
-  else if(!(cloud?.enabled&&cloud.user&&cloud.workspace&&navigator.onLine))throw Error('อุปกรณ์นี้ไม่รองรับการจัดเก็บ PDF แบบ Local');
+  else if(!(cloud?.enabled&&cloud.user&&cloud.workspace&&navigator.onLine))throw Error('อุปกรณ์นี้ไม่รองรับการจัดเก็บเอกสารแบบ Local');
   let storagePath=cloud?.workspace?.id?(cloud.workspace.id+'/'+id+'/'+safePdfName(name)):(existing?.storagePath||''),pendingUpload=!!storagePath;
   if(storagePath&&cloud?.enabled&&cloud.user&&navigator.onLine){try{await cloud.uploadDocument(file,storagePath);pendingUpload=false;}catch{pendingUpload=true;}}
   return {id,fileName:name,mimeType:file.type||'application/pdf',size:file.size,hash,storagePath,pendingUpload,localSaved,updatedAt:new Date().toISOString()};
@@ -199,7 +200,7 @@ async function openMissionDocument(missionId){
     const local=await window.aeroDocuments?.get(doc.id).catch(()=>null);
     if(local?.blob){const url=URL.createObjectURL(local.blob);if(popup)popup.location.href=url;else window.open?.(url,'_blank');setTimeout(()=>URL.revokeObjectURL(url),60000);return;}
     if(doc.storagePath&&cloud?.enabled&&cloud.user&&navigator.onLine){const url=await cloud.getDocumentUrl(doc.storagePath);if(popup)popup.location.href=url;else window.open?.(url,'_blank');return;}
-    if(popup)popup.close();showToast(doc.pendingUpload?'เอกสารยังรอซิงค์จากอุปกรณ์ที่แนบไฟล์':'ไม่พบไฟล์ PDF ในอุปกรณ์นี้');
+    if(popup)popup.close();showToast(doc.pendingUpload?'เอกสารยังรอซิงค์จากอุปกรณ์ที่แนบไฟล์':'ไม่พบไฟล์เอกสารในอุปกรณ์นี้');
   }catch(error){if(popup)popup.close();showToast(error.message||'เปิดเอกสารไม่ได้');}
 }
 async function syncPendingDocuments(){
@@ -231,8 +232,8 @@ function editTask(id){
     '<label>หมายเหตุ<textarea name="note">'+h(m.note)+'</textarea></label>'+documentAttachmentMarkup(m.sourceDocument),
     async (v,data)=>{
       if(v.startDate>v.endDate)return fail('วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่ม');
-      const actor=v.actor.trim();delete v.actor;delete v.missionPdf;
-      const file=data.get('missionPdf');let sourceDocument=m.sourceDocument||null;if(file?.size)sourceDocument=await prepareDocumentAttachment(file,m.sourceDocument);
+      const actor=v.actor.trim();delete v.actor;delete v.missionPdf;delete v.missionCamera;
+      const camera=data.get('missionCamera'),pickedFile=data.get('missionPdf'),file=camera?.size?camera:pickedFile;let sourceDocument=m.sourceDocument||null;if(file?.size)sourceDocument=await prepareDocumentAttachment(file,m.sourceDocument);
       const now=new Date().toISOString();
       const task={...m,...v,title:v.title.trim(),location:v.location.trim(),note:v.note.trim(),id:id||uid(),amount:Number(v.amount),staffIds:data.getAll('staffIds').filter(x=>x!==v.leaderId),sourceDocument,createdByName:m.createdByName||actor,createdAt:m.createdAt||now,updatedAt:now};
       if(id)task.updatedByName=actor;
@@ -251,7 +252,7 @@ let pdfImportState={file:null,extraction:null,parsed:null};
 function pdfImportMessage(text,success=false){const el=$('#pdfImportMessage');if(el){el.textContent=text||'';el.classList.toggle('success',success);}}
 function openPdfImporter(){
   if(cloud?.enabled&&cloud.user&&cloud.workspace&&cloud.role==='viewer')return showToast('บัญชีนี้มีสิทธิ์ดูข้อมูลเท่านั้น');
-  pdfImportState={file:null,extraction:null,parsed:null};if($('#pdfImportFile'))$('#pdfImportFile').value='';if($('#pdfFileName'))$('#pdfFileName').textContent='รองรับเอกสารตัวอักษรและเอกสารสแกน';if($('#pdfImportResult'))$('#pdfImportResult').hidden=true;if($('#pdfProgress'))$('#pdfProgress').hidden=true;pdfImportMessage('');$('#pdfImportDialog')?.showModal();
+  pdfImportState={file:null,extraction:null,parsed:null};if($('#pdfImportFile'))$('#pdfImportFile').value='';if($('#cameraImportFile'))$('#cameraImportFile').value='';if($('#pdfFileName'))$('#pdfFileName').textContent='รองรับ PDF, JPG, PNG และ WebP';if($('#pdfImportResult'))$('#pdfImportResult').hidden=true;if($('#pdfProgress'))$('#pdfProgress').hidden=true;pdfImportMessage('');$('#pdfImportDialog')?.showModal();
 }
 function pdfPersonOptions(row){
   const people=orderedAllPersonnel().filter(p=>p.active!==false),selected=row.personId||'',newSelected=!selected&&row.name;
@@ -263,14 +264,15 @@ function pdfRowMarkup(row={}){
 }
 function renderPdfPreview(parsed,extraction){
   $('#pdfDefaultTitle').value=parsed.defaults.title||'';$('#pdfDefaultLocation').value=parsed.defaults.location||'';$('#pdfDefaultStart').value=parsed.defaults.startDate||'';$('#pdfDefaultEnd').value=parsed.defaults.endDate||'';
-  $('#pdfRows').innerHTML=parsed.rows.map(pdfRowMarkup).join('');$('#pdfRawText').value=extraction.text||'';$('#pdfScanSummary').textContent='อ่าน '+extraction.pageCount+' หน้า · '+(extraction.method==='ocr'?'ใช้ OCR สำหรับเอกสารสแกน':'อ่านข้อความใน PDF')+(extraction.limitedOcr?' · OCR จำกัด 12 หน้าแรก':'');$('#pdfImportResult').hidden=false;
+  $('#pdfRows').innerHTML=parsed.rows.map(pdfRowMarkup).join('');$('#pdfRawText').value=extraction.text||'';$('#pdfScanSummary').textContent=extraction.kind==='image'?'อ่านรูปภาพด้วย OCR ไทย + อังกฤษ':'อ่าน '+extraction.pageCount+' หน้า · '+(extraction.method==='ocr'?'ใช้ OCR สำหรับเอกสารสแกน':'อ่านข้อความใน PDF')+(extraction.limitedOcr?' · OCR จำกัด 12 หน้าแรก':'');$('#pdfImportResult').hidden=false;
 }
 function setPdfProgress(info={}){
   const box=$('#pdfProgress'),bar=$('#pdfProgressBar'),text=$('#pdfProgressText');if(!box)return;box.hidden=false;
   let progress=Math.max(0,Math.min(1,Number(info.progress)||0)),label='กำลังเตรียมเอกสาร...';
   if(info.stage==='text')label='กำลังอ่านข้อความ หน้า '+info.page+' / '+info.total;
-  if(info.stage==='ocr-start')label='เอกสารเป็นภาพ กำลังเริ่ม OCR หน้า '+info.page;
-  if(info.stage==='ocr')label='กำลัง OCR หน้า '+info.page+' · '+Math.round(progress*100)+'%';
+  if(info.stage==='image-load')label='กำลังเตรียมรูปภาพจากกล้อง...';
+  if(info.stage==='ocr-start')label='เอกสารเป็นภาพ กำลังเริ่ม OCR'+(info.page?' หน้า '+info.page:'');
+  if(info.stage==='ocr'||info.stage==='image-ocr')label='กำลัง OCR'+(info.page?' หน้า '+info.page:'')+' · '+Math.round(progress*100)+'%';
   if(info.stage==='done')label='อ่านเอกสารเสร็จแล้ว';if(bar)bar.style.width=Math.round(progress*100)+'%';if(text)text.textContent=label;
 }
 function defaultPdfRow(){return {name:'',personId:'',role:'staff',duty:'',title:$('#pdfDefaultTitle')?.value||'',location:$('#pdfDefaultLocation')?.value||'',startDate:$('#pdfDefaultStart')?.value||'',endDate:$('#pdfDefaultEnd')?.value||'',startTime:'',endTime:''};}
@@ -281,22 +283,22 @@ function importedConflict(tasks){
   return'';
 }
 async function savePdfImport(){
-  if(!pdfImportState.file)return pdfImportMessage('กรุณาเลือกและสแกน PDF ก่อน');
+  if(!pdfImportState.file)return pdfImportMessage('กรุณาเลือกหรือถ่ายภาพเอกสาร แล้วอ่านข้อมูลก่อน');
   const rows=readPdfRows();if(!rows.length)return pdfImportMessage('ไม่มีแถวข้อมูลที่เลือกบันทึก');
   if(rows.some(r=>!r.startDate||!r.endDate))return pdfImportMessage('กรุณาตรวจวันที่เริ่มและวันที่สิ้นสุดให้ครบ');
   if(rows.some(r=>r.startDate>r.endDate))return pdfImportMessage('พบวันที่สิ้นสุดก่อนวันที่เริ่ม กรุณาตรวจข้อมูล');
   pdfImportMessage('กำลังจัดเก็บเอกสารและสร้างภารกิจ...');
-  const hash=await fileSha256(pdfImportState.file);if(hash&&(state.assignments||[]).some(x=>x.sourceDocument?.hash===hash))return pdfImportMessage('เอกสาร PDF นี้เคยถูกนำเข้าแล้ว');
+  const hash=await fileSha256(pdfImportState.file);if(hash&&(state.assignments||[]).some(x=>x.sourceDocument?.hash===hash))return pdfImportMessage('เอกสารนี้เคยถูกนำเข้าแล้ว');
   const sourceDocument=await prepareDocumentAttachment(pdfImportState.file),personnel=[...state.personnel],byNorm=new Map(personnel.map(p=>[window.aeroPdfImporter.normalizeName(p.name),p]));
   for(const row of rows){
     if(row.personId&&row.personId!=='__new__')continue;const name=row.name.trim();if(!name)return pdfImportMessage('มีแถวที่ยังไม่ได้ระบุบุคคล');const norm=window.aeroPdfImporter.normalizeName(name);let person=byNorm.get(norm);if(!person){person={id:uid(),name,position:'นำเข้าจากเอกสาร',department:'ไม่ระบุแผนก',order:personnel.length+1,unavailablePeriods:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};personnel.push(person);byNorm.set(norm,person);}row.personId=person.id;
   }
   const groups=new Map();for(const row of rows){const key=[row.title,row.location,row.startDate,row.endDate,row.startTime,row.endTime].join('|');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);}
-  const actor=cloud?.user?.user_metadata?.full_name||cloud?.user?.email||'นำเข้าจาก PDF',now=new Date().toISOString(),tasks=[];
+  const actor=cloud?.user?.user_metadata?.full_name||cloud?.user?.email||'นำเข้าจากเอกสาร',now=new Date().toISOString(),tasks=[];
   for(const group of groups.values()){
     const first=group[0],leaderRow=group.find(r=>r.role==='leader')||group[0],ids=[...new Set(group.map(r=>r.personId))],leaderId=leaderRow.personId,details={};
     for(const r of group)details[r.personId]={role:r.role,duty:r.duty,startTime:r.startTime,endTime:r.endTime};
-    tasks.push({id:uid(),title:first.title||'ภารกิจจากเอกสาร PDF',location:first.location||'',startDate:first.startDate,endDate:first.endDate,leaderId,staffIds:ids.filter(x=>x!==leaderId),participantDetails:details,missionCategory:'unit',amount:0,note:'นำเข้าจากเอกสาร '+sourceDocument.fileName+(first.startTime||first.endTime?' · เวลา '+[first.startTime,first.endTime].filter(Boolean).join(' - '):''),sourceDocument,createdByName:actor,createdAt:now,updatedAt:now});
+    tasks.push({id:uid(),title:first.title||'ภารกิจจากเอกสาร',location:first.location||'',startDate:first.startDate,endDate:first.endDate,leaderId,staffIds:ids.filter(x=>x!==leaderId),participantDetails:details,missionCategory:'unit',amount:0,note:'นำเข้าจากเอกสาร '+sourceDocument.fileName+(first.startTime||first.endTime?' · เวลา '+[first.startTime,first.endTime].filter(Boolean).join(' - '):''),sourceDocument,createdByName:actor,createdAt:now,updatedAt:now});
   }
   const conflict=importedConflict(tasks);if(conflict)return pdfImportMessage(conflict);
   if(!commit({...state,personnel,assignments:[...state.assignments,...tasks]}))return pdfImportMessage('บันทึกข้อมูลไม่ได้');
@@ -330,14 +332,21 @@ if($('#dialogBackupBtn'))$('#dialogBackupBtn').onclick=downloadBackup;
 if($('#dialogRestoreBtn'))$('#dialogRestoreBtn').onclick=()=>{dataDialog?.close();restoreFile?.click();};
 document.querySelectorAll('[data-close-dialog]').forEach(button=>button.onclick=()=>document.getElementById(button.dataset.closeDialog)?.close());
 
-const pdfDialog=$('#pdfImportDialog'),pdfFile=$('#pdfImportFile');
+const pdfDialog=$('#pdfImportDialog'),pdfFile=$('#pdfImportFile'),cameraFile=$('#cameraImportFile');
 if($('#pdfImportBtn'))$('#pdfImportBtn').onclick=openPdfImporter;
 if($('#sidePdfImportBtn'))$('#sidePdfImportBtn').onclick=()=>{document.body.classList.remove('menu-open');openPdfImporter();};
-if(pdfFile)pdfFile.onchange=()=>{const file=pdfFile.files?.[0];pdfImportState.file=file||null;if($('#pdfFileName'))$('#pdfFileName').textContent=file?(file.name+' · '+(file.size/1024/1024).toFixed(2)+' MB'):'รองรับเอกสารตัวอักษรและเอกสารสแกน';if($('#pdfImportResult'))$('#pdfImportResult').hidden=true;pdfImportMessage('');};
+function selectImportFile(file,sourceInput){
+  pdfImportState={file:file||null,extraction:null,parsed:null};
+  if(sourceInput!==pdfFile&&pdfFile)pdfFile.value='';if(sourceInput!==cameraFile&&cameraFile)cameraFile.value='';
+  if($('#pdfFileName'))$('#pdfFileName').textContent=file?(file.name+' · '+(file.size/1024/1024).toFixed(2)+' MB'+(sourceInput===cameraFile?' · ถ่ายจากกล้อง':'')):'รองรับ PDF, JPG, PNG และ WebP';
+  if($('#pdfImportResult'))$('#pdfImportResult').hidden=true;pdfImportMessage('');
+}
+if(pdfFile)pdfFile.onchange=()=>selectImportFile(pdfFile.files?.[0],pdfFile);
+if(cameraFile)cameraFile.onchange=()=>selectImportFile(cameraFile.files?.[0],cameraFile);
 if($('#scanPdfBtn'))$('#scanPdfBtn').onclick=async()=>{
-  const file=pdfFile?.files?.[0];if(!file)return pdfImportMessage('กรุณาเลือกไฟล์ PDF ก่อน');if(file.size>25*1024*1024)return pdfImportMessage('ไฟล์ PDF ต้องมีขนาดไม่เกิน 25 MB');
+  const file=pdfImportState.file;if(!file)return pdfImportMessage('กรุณาเลือก PDF/รูปภาพ หรือถ่ายภาพเอกสารก่อน');if(file.size>25*1024*1024)return pdfImportMessage('เอกสารต้องมีขนาดไม่เกิน 25 MB');
   const button=$('#scanPdfBtn');button.disabled=true;pdfImportMessage('');$('#pdfImportResult').hidden=true;
-  try{const extraction=await window.aeroPdfImporter.extractPdf(file,{mode:$('#pdfScanMode')?.value||'auto',onProgress:setPdfProgress});const parsed=window.aeroPdfImporter.parseMissionDocument(extraction.text,state.personnel);pdfImportState={file,extraction,parsed};renderPdfPreview(parsed,extraction);pdfImportMessage(parsed.rows.length+' แถวพร้อมตรวจทาน',true);}catch(error){pdfImportMessage(error.message||'อ่าน PDF ไม่สำเร็จ');}finally{button.disabled=false;}
+  try{const isPdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name||''),extraction=isPdf?await window.aeroPdfImporter.extractPdf(file,{mode:$('#pdfScanMode')?.value||'auto',onProgress:setPdfProgress}):await window.aeroPdfImporter.extractImage(file,{onProgress:setPdfProgress});const parsed=window.aeroPdfImporter.parseMissionDocument(extraction.text,state.personnel);pdfImportState={file,extraction,parsed};renderPdfPreview(parsed,extraction);pdfImportMessage(parsed.rows.length+' แถวพร้อมตรวจทาน',true);}catch(error){pdfImportMessage(error.message||'อ่านเอกสารไม่สำเร็จ');}finally{button.disabled=false;}
 };
 if($('#addPdfRowBtn'))$('#addPdfRowBtn').onclick=()=>{$('#pdfRows').insertAdjacentHTML('beforeend',pdfRowMarkup(defaultPdfRow()));};
 if($('#pdfRows')){
